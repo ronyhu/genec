@@ -1,0 +1,11 @@
+import { notFound } from 'next/navigation';
+import { AppFrame } from '@/components/app-frame';
+import { CourseOutline } from '@/components/course-outline';
+import { getCourse } from '@/samples';
+
+// Stays in place while you move between lessons, so the outline keeps its scroll position.
+export default async function CourseLayout({ params, children }: LayoutProps<'/courses/[courseId]'>) {
+  const course = getCourse((await params).courseId);
+  if (!course) notFound();
+  return <AppFrame wide navigation={<CourseOutline course={course} />}>{children}</AppFrame>;
+}

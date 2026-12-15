@@ -11,6 +11,24 @@
     "notReady": "עדיין אי אפשר ליצור קורס. נוסיף את זה באחד השלבים הבאים.",
     "ideas": { "python": "פייתון", "architecture": "מבוא לאדריכלות", "stocks": "שוק ההון", "photography": "צילום" }
   },
+  "lesson": {
+    "outline": "תוכן הקורס",
+    "position": "שיעור {number} מתוך {total}",
+    "planned": "עוד לא נכתב",
+    "inThisLesson": "בשיעור הזה",
+    "practice": "תרגול",
+    "question": "שאלה {number}",
+    "correct": "נכון!",
+    "tryAgain": "עוד לא. נסו תשובה אחרת.",
+    "sources": "מקורות להעמקה",
+    "newTab": "נפתח בלשונית חדשה",
+    "next": "השיעור הבא",
+    "unsupported": "אי אפשר להציג את החלק הזה של השיעור."
+  },
+  "notFound": {
+    "title": "לא מצאנו את הדף הזה",
+    "back": "לכל הקורסים"
+  },
   "settings": {
     "title": "הגדרות",
     "language": "שפת הממשק",

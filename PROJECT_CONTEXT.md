@@ -49,6 +49,7 @@ Before implementing anything, explore a few visual directions and choose one tog
 - **Visual depth (decided 2026-12-16):** direction C, "Soft light": a still coral glow in the corner where reading starts and a plum glow in the opposite corner, behind a translucent page surface, with thin borders and soft shadows. Claude recommended B (aubergine frame); the user chose C. Keep the glow subtle and outside reading areas. Directions: https://claude.ai/artifact/YFHDXeBBREpqXKjepEGdF3
 - **Path motif (changed 2026-12-16):** many fine lines with one highlighted in coral replace the single thick path, which looked childish. Empty states show faint outlines of what will fill the space. The user likes both.
 - **Home layout (changed 2026-12-16):** uses the full width instead of a centered column. The title and fine lines are at the top, the subject box is at the bottom of the window, and an empty home shows card outlines with "You don't have any courses yet." between them.
+- **Lesson screen (built 2026-12-16, not yet reviewed by the user):** the course outline replaces the main menu at the side. The text column is at most 704 px wide, with a list of the lesson's parts beside it on wide screens. Order: lesson, practice, sources, next lesson. Content follows the course language's direction, whatever the interface language. Samples: `src/samples/`, at `/courses/python/lessons/3-1`, `/courses/architecture/lessons/2-3`, `/courses/stocks/lessons/3-1` and `/courses/python-en/lessons/2-2`. Not built yet: videos, quick feedback, progress, saved answers.
 - **Settings (changed 2026-12-16):** a small popover opened from the side menu, not a page. It holds language and theme, so the separate theme switch at the top of pages was removed.
 - Keep the current color combination, but colors must stay easy to customize. Screens use named color roles instead of fixed values, so the palette changes in one place.
 
@@ -87,7 +88,7 @@ All screens are mocked up in this design ("All screens" page on the canvas). The
 
 - `main` always stays in a working state. After the first commit, nothing is committed directly to it.
 - Each piece of work gets its own branch from `main`, such as `lesson-screen`, after the user approves the plan.
-- Small commits with clear messages. Type check, lint and browser tests pass before each commit.
+- Small commits with clear messages. `npm run check` (types, lint, unit tests, browser tests) passes before each commit.
 - Claude commits and pushes to work branches. The user reviews each pull request and merges it.
 - No `develop` or release branches. Automatic tests on GitHub can come later.
 
@@ -96,7 +97,7 @@ All screens are mocked up in this design ("All screens" page on the canvas). The
 Build order (approved 2026-12-16):
 
 1. **Built, being refined:** project setup, colors, fonts, languages, light and dark mode, empty home, settings. Visual identity and layout must be settled before step 2 (user's decision)
-2. Home and lesson screens, using the lessons already generated as sample content
+2. Home and lesson screens, using the lessons already generated as sample content. Lesson screen: built on branch `lesson-screen`, waiting for review. Next: course cards on branch `home-courses`
 3. Database: courses, lessons and progress. PostgreSQL in Docker
 4. Creating a course: onboarding, summary and syllabus review
 5. Real generation with the background worker
@@ -339,7 +340,10 @@ The user chooses a mode for each course. **In both modes, the full syllabus is v
 - Future features add tables, such as `evaluations` for grading, instead of changing existing ones.
 - Progress counts are calculated, not stored.
 - Answered exercises are never overwritten. A regenerated lesson gets new exercises.
-- **Lesson content is structured blocks** stored as JSON and validated with Zod. Start with four or five block types.
+- **Lesson content is structured blocks** stored as JSON and validated with Zod. Built so far: text, code, callout, steps.
+- **New block types must not need a refactor (user's requirement).** A type is one schema in `src/core/lessons/blocks.ts` and one component in `src/components/lesson/block.tsx`; TypeScript fails until both exist. A saved block that can't be read shows a note instead of breaking the lesson. Changing the shape of an existing type needs a migration, so prefer new optional fields.
+- Exercises stay separate from blocks, because attempts link to them, and follow the same pattern. Built so far: multiple choice.
+- Text inside blocks supports only `code`, **bold** and paragraphs.
 - **Deleting a course permanently deletes all its data**, after confirmation. There is no archive option for now. The delete menu on the course card is not designed yet.
 
 ### Course generation

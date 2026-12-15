@@ -20,7 +20,7 @@ export async function SettingsPopover() {
         popover="auto"
         role="dialog"
         aria-label={t('title')}
-        className="fixed inset-auto end-3 top-15 m-0 w-72 rounded-2xl border border-line bg-panel p-4 text-ink shadow-popover lg:start-[calc(--spacing(56)-4px)] lg:end-auto lg:top-auto lg:bottom-5"
+        className="fixed inset-auto end-3 top-15 m-0 w-72 rounded-2xl border border-line bg-panel p-4 text-ink shadow-popover lg:start-[calc(var(--sidebar)-4px)] lg:end-auto lg:top-auto lg:bottom-5"
       >
         <div className="flex flex-col gap-4">
           <Setting title={t('language')}><LanguageSwitch /></Setting>
