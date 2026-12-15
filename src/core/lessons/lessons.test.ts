@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { getCourse, getLesson } from '../../samples';
-import { countLessons, firstReadyLesson, locateLesson } from '../course';
+import { countLessons, countReadyLessons, firstReadyLesson, locateLesson } from '../course';
 import { readBlocks } from './blocks';
 import { exerciseSchema } from './exercises';
 import { paragraphs, parseInline } from './inline';
@@ -37,11 +37,12 @@ describe('inline text', () => {
 
 test('finds a lesson and the one after it, also across modules', () => {
   const lesson = (id: string) => ({ id, title: id, description: '', status: 'planned' as const });
-  const course = { id: 'c', title: '', language: 'en', modules: [{ title: 'A', lessons: [lesson('1'), lesson('2')] }, { title: 'B', lessons: [lesson('3')] }] };
+  const course = { id: 'c', title: '', language: 'en', modules: [{ title: 'A', reason: '', lessons: [lesson('1'), lesson('2')] }, { title: 'B', reason: '', lessons: [lesson('3')] }], project: { title: '', brief: '' } };
   expect(locateLesson(course, '2')).toMatchObject({ number: 2, module: { title: 'A' }, next: { id: '3' } });
   expect(locateLesson(course, '3')?.next).toBeNull();
   expect(locateLesson(course, 'x')).toBeNull();
   expect(countLessons(course)).toBe(3);
+  expect(countReadyLessons(course.modules[0])).toBe(0);
   expect(firstReadyLesson(course)).toBeNull();
 });
 

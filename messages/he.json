@@ -10,13 +10,19 @@
     "coursesDescription": "אפשר להמשיך ללמוד, או להתחיל משהו חדש.",
     "anotherSubject": "מה עוד תרצו ללמוד?",
     "lessons": "{count, plural, one {שיעור אחד} two {שני שיעורים} other {# שיעורים}}",
-    "modules": "{count, plural, one {נושא אחד} two {שני נושאים} other {# נושאים}}",
+    "modules": "{count, plural, one {מודול אחד} two {שני מודולים} other {# מודולים}}",
     "readyLesson": "אפשר לקרוא עכשיו",
-    "openLesson": "לשיעור",
+    "openCourse": "לקורס",
     "subject": "נושא הקורס",
     "start": "להתחיל",
     "notReady": "עדיין אי אפשר ליצור קורס. נוסיף את זה באחד השלבים הבאים.",
     "ideas": { "python": "פייתון", "architecture": "מבוא לאדריכלות", "stocks": "שוק ההון", "photography": "צילום" }
+  },
+  "course": {
+    "read": "לקרוא: <title>_</title>",
+    "readyCount": "{ready, plural, =0 {עוד לא נכתב} one {מוכן שיעור אחד מתוך {total}} other {מוכנים # שיעורים מתוך {total}}}",
+    "project": "פרויקט מסכם",
+    "projectOptional": "רשות, מומלץ מאוד"
   },
   "lesson": {
     "outline": "תוכן הקורס",

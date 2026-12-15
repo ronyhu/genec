@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { countLessons, firstReadyLesson, type Course } from '@/core/course';
 import { direction } from '@/i18n/locales';
-import { ChevronIcon } from './icons';
-import { smoothPath, type Point } from './smooth-path';
+import { ChevronIcon } from '../icons';
+import { smoothPath, type Point } from '../smooth-path';
 
 // The whole card is clickable: the title link stretches over it, so screen readers hear one link and not three.
 export const CourseCard = async ({ course }: { course: Course }) => {
@@ -18,25 +18,20 @@ export const CourseCard = async ({ course }: { course: Course }) => {
       <CourseRoutes seed={course.id} />
       <div className="flex flex-1 flex-col gap-1.5 p-5">
         <h2 className="font-heading text-lg leading-snug font-semibold text-balance">
-          {lesson
-            ? <Link href={`/courses/${course.id}/lessons/${lesson.id}`} className="outline-none after:absolute after:inset-0">{course.title}</Link>
-            : course.title}
+          <Link href={`/courses/${course.id}`} className="outline-none after:absolute after:inset-0">{course.title}</Link>
         </h2>
         <p className="text-sm text-muted">
           <bdi>{t('modules', { count: course.modules.length })} <span aria-hidden="true">·</span> {t('lessons', { count: countLessons(course) })}</bdi>
         </p>
-        {lesson && (
-          <div className="mt-auto flex items-end gap-3 pt-5">
-            <p className="flex min-w-0 flex-1 flex-col text-[15px] leading-snug">
-              <span className="text-sm text-muted">{t('readyLesson')}</span>
-              {lesson.title}
-            </p>
-            <span aria-hidden="true" className="flex shrink-0 items-center gap-1 text-[15px] font-semibold text-accent-ink">
-              {t('openLesson')}
-              <ChevronIcon className="rtl:rotate-180" />
-            </span>
-          </div>
-        )}
+        <div className="mt-auto flex items-end gap-3 pt-5">
+          <p className="flex min-w-0 flex-1 flex-col text-[15px] leading-snug">
+            {lesson && <><span className="text-sm text-muted">{t('readyLesson')}</span>{lesson.title}</>}
+          </p>
+          <span aria-hidden="true" className="flex shrink-0 items-center gap-1 text-[15px] font-semibold text-accent-ink">
+            {t('openCourse')}
+            <ChevronIcon className="rtl:rotate-180" />
+          </span>
+        </div>
       </div>
     </article>
   );

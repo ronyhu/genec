@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-test('a course card opens its lesson, wherever you click it', async ({ page }) => {
+test('a course card opens its course page, wherever you click it', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('article')).toHaveCount(4);
   const card = page.getByRole('article').filter({ hasText: 'מבוא לאדריכלות' });
   await expect(card.getByRole('link')).toHaveCount(1);
   await card.click({ position: { x: 20, y: 20 } });
-  await expect(page).toHaveURL('/courses/architecture/lessons/2-3');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('עור ושלד: המהפכה של הבנייה המודרנית');
+  await expect(page).toHaveURL('/courses/architecture');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('מבוא לאדריכלות: ללמוד לקרוא מבנים וערים');
 });
 
 for (const width of [390, 768, 1440, 1920]) {
