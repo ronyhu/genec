@@ -4,7 +4,7 @@ import { LanguageSwitch } from './language-switch';
 import { ThemeSwitch } from './theme-switch';
 
 // Uses the browser's built-in popover: it closes with Escape or a click outside, without any JavaScript of ours.
-export async function SettingsPopover() {
+export const SettingsPopover = async () => {
   const t = await getTranslations('settings');
   return (
     <>
@@ -29,13 +29,13 @@ export async function SettingsPopover() {
       </div>
     </>
   );
-}
+};
 
-function Setting({ title, children }: { title: string; children: React.ReactNode }) {
+const Setting = ({ title, children }: { title: string; children: React.ReactNode }) => {
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-semibold">{title}</span>
       {children}
     </div>
   );
-}
+};

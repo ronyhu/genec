@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-export function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
+export const NavLink = ({ href, children }: { href: string; children: React.ReactNode }) => {
   return (
     <Link
       href={href}
@@ -14,4 +14,4 @@ export function NavLink({ href, children }: { href: string; children: React.Reac
       {children}
     </Link>
   );
-}
+};

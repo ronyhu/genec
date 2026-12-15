@@ -4,7 +4,7 @@ import { AppFrame } from '@/components/app-frame';
 import { MainNavigation } from '@/components/main-navigation';
 import { Panel } from '@/components/panel';
 
-export default async function NotFound() {
+const NotFound = async () => {
   const t = await getTranslations('notFound');
   return (
     <AppFrame navigation={<MainNavigation />}>
@@ -16,4 +16,6 @@ export default async function NotFound() {
       </Panel>
     </AppFrame>
   );
-}
+};
+
+export default NotFound;

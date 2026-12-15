@@ -13,7 +13,7 @@ const find = (courseId: string) => samples.find((sample) => sample.course.id ===
 
 export const getCourse = (courseId: string) => find(courseId)?.course ?? null;
 
-export function getLesson(courseId: string, lessonId: string) {
+export const getLesson = (courseId: string, lessonId: string) => {
   const lessons = find(courseId)?.lessons;
   return lessons && Object.hasOwn(lessons, lessonId) ? readLesson(lessons[lessonId]) : null;
-}
+};

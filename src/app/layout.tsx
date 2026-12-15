@@ -10,13 +10,13 @@ const rubik = Rubik({ subsets: ['hebrew', 'latin'], variable: '--font-rubik' });
 const assistant = Assistant({ subsets: ['hebrew', 'latin'], variable: '--font-assistant' });
 const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono' });
 
-export async function generateMetadata(): Promise<Metadata> {
+export const generateMetadata = async (): Promise<Metadata> => {
   const t = await getTranslations('app');
   return { title: { default: t('name'), template: `%s | ${t('name')}` } };
-}
+};
 
 // Wraps every page: language, direction, theme and fonts.
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
+const RootLayout = async ({ children }: { children: React.ReactNode }) => {
   const { locale, theme } = await getPreferences();
   return (
     <html
@@ -32,4 +32,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </body>
     </html>
   );
-}
+};
+
+export default RootLayout;

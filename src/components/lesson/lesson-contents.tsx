@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import type { LessonContent } from '@/core/lessons/lesson';
 
 // Links to the parts of the lesson. Only shown where there's room beside the text.
-export async function LessonContents({ content }: { content: LessonContent }) {
+export const LessonContents = async ({ content }: { content: LessonContent }) => {
   const t = await getTranslations('lesson');
   const links = content.blocks.flatMap((block, index) => ('heading' in block && block.heading ? [{ href: `#part-${index + 1}`, label: block.heading }] : []));
   if (content.exercises.length > 0) links.push({ href: '#practice', label: t('practice') });
@@ -19,4 +19,4 @@ export async function LessonContents({ content }: { content: LessonContent }) {
       </ul>
     </nav>
   );
-}
+};

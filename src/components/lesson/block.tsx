@@ -24,7 +24,7 @@ const bodies: { [Type in Block['type']]: (props: { block: BlockOf<Type> }) => Re
   ),
 };
 
-export async function LessonBlock({ block, id }: { block: Block | UnsupportedBlock; id: string }) {
+export const LessonBlock = async ({ block, id }: { block: Block | UnsupportedBlock; id: string }) => {
   if (block.type === 'unsupported') {
     const t = await getTranslations('lesson');
     return <p className="rounded-[14px] border border-dashed border-line-strong p-5 text-[15px] text-muted"><bdi>{t('unsupported')}</bdi></p>;
@@ -36,10 +36,10 @@ export async function LessonBlock({ block, id }: { block: Block | UnsupportedBlo
       <Body block={block} />
     </section>
   );
-}
+};
 
-function Paragraphs({ text }: { text: string }) {
+const Paragraphs = ({ text }: { text: string }) => {
   return paragraphs(text).map((paragraph, index) => (
     <p key={index} className="text-[17px] leading-[1.75] text-pretty"><RichText>{paragraph}</RichText></p>
   ));
-}
+};

@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { StartCourse } from '@/components/start-course';
 
-export default async function HomePage() {
+const HomePage = async () => {
   const t = await getTranslations('home');
   return (
     <Panel>
@@ -15,4 +15,6 @@ export default async function HomePage() {
       </div>
     </Panel>
   );
-}
+};
+
+export default HomePage;

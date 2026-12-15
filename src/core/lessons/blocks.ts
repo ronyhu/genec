@@ -20,6 +20,6 @@ export type BlockOf<Type extends Block['type']> = Extract<Block, { type: Type }>
 // Stands in for a saved block we can't read, so one bad block never breaks a whole lesson.
 export type UnsupportedBlock = { type: 'unsupported' };
 
-export function readBlocks(saved: unknown[]): (Block | UnsupportedBlock)[] {
+export const readBlocks = (saved: unknown[]): (Block | UnsupportedBlock)[] => {
   return saved.map((block) => blockSchema.safeParse(block).data ?? { type: 'unsupported' });
-}
+};

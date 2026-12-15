@@ -1,5 +1,5 @@
 // The Genec wordmark: "Generate Course". The coral n is the bridge between the two halves.
-export function Logo({ className }: { className?: string }) {
+export const Logo = ({ className }: { className?: string }) => {
   return (
     <svg viewBox="1 8 211 60" role="img" aria-label="Genec" className={className} fill="none" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round">
       <g stroke="currentColor">
@@ -12,4 +12,4 @@ export function Logo({ className }: { className?: string }) {
       <path d="M94 44V29A15 15 0 0 1 124 29V44" className="stroke-accent" />
     </svg>
   );
-}
+};

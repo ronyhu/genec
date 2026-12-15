@@ -17,8 +17,8 @@ const savedLessonSchema = z.object({
 });
 
 // Checks a saved lesson and returns it ready to show.
-export function readLesson(saved: unknown) {
+export const readLesson = (saved: unknown) => {
   const { blocks, ...rest } = savedLessonSchema.parse(saved);
   return { ...rest, blocks: readBlocks(blocks) };
-}
+};
 export type LessonContent = ReturnType<typeof readLesson>;

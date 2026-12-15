@@ -1,7 +1,7 @@
 import { RouteLines } from './route-lines';
 
 // On wide screens the lines run behind the header and fade out before the text. On small ones they sit below it.
-export function PageHeader({ label, title, description }: { label?: React.ReactNode; title: string; description: string }) {
+export const PageHeader = ({ label, title, description }: { label?: React.ReactNode; title: string; description: string }) => {
   return (
     <header className="relative flex shrink-0 flex-col justify-center overflow-hidden border-b border-line lg:min-h-52">
       <div className="relative z-1 flex flex-col gap-2 px-4 pt-6 sm:px-6 lg:max-w-136 lg:px-8 lg:py-7">
@@ -12,4 +12,4 @@ export function PageHeader({ label, title, description }: { label?: React.ReactN
       <RouteLines className="relative h-24 lg:absolute lg:inset-0 lg:h-auto lg:mask-[linear-gradient(to_right,transparent_500px,black_720px)]" />
     </header>
   );
-}
+};

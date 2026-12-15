@@ -6,7 +6,7 @@ const exercises: { [Type in Exercise['type']]: (props: { exercise: ExerciseOf<Ty
   choice: ChoiceExercise,
 };
 
-export function LessonExercise({ exercise, number }: { exercise: Exercise; number: number }) {
+export const LessonExercise = ({ exercise, number }: { exercise: Exercise; number: number }) => {
   const Body = exercises[exercise.type];
   return <Body exercise={exercise} number={number} />;
-}
+};

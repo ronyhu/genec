@@ -7,7 +7,7 @@ import type { ExerciseOf } from '@/core/lessons/exercises';
 import { CheckIcon, CrossIcon } from '../icons';
 import { RichText } from './rich-text';
 
-export function ChoiceExercise({ exercise, number }: { exercise: ExerciseOf<'choice'>; number: number }) {
+export const ChoiceExercise = ({ exercise, number }: { exercise: ExerciseOf<'choice'>; number: number }) => {
   const t = useTranslations('lesson');
   const [picked, setPicked] = useState<number | null>(null); // saved to the database in step 3
   const correct = picked === exercise.correctOption;
@@ -41,4 +41,4 @@ export function ChoiceExercise({ exercise, number }: { exercise: ExerciseOf<'cho
       </div>
     </div>
   );
-}
+};

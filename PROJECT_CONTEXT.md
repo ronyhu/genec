@@ -84,6 +84,10 @@ All screens are mocked up in this design ("All screens" page on the canvas). The
 - **Editing an answer:** changes only that answer and returns to the summary, without repeating onboarding. In the mockup, editing happens inside the summary itself.
 - **Home:** all courses are cards of exactly the same size and visual weight, because users may take several courses at once. No course is featured.
 
+### Code conventions
+
+- Always use arrow functions, including components and pages (user's convention). Pages and layouts are defined as a `const` and exported by default at the end. ESLint enforces this in the app; `quality-test/` is not covered.
+
 ### Git workflow (decided 2026-12-16)
 
 - `main` always stays in a working state. After the first commit, nothing is committed directly to it.

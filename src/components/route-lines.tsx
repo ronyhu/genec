@@ -6,17 +6,17 @@ const DOT = 8; // the step where the learner is now
 
 type Point = [x: number, y: number];
 
-function routePoints(route: number): Point[] {
+const routePoints = (route: number): Point[] => {
   const t = route / (ROUTES - 1);
   return Array.from({ length: STEPS + 1 }, (_, step) => {
     const x = step / STEPS;
     const bend = (38 * Math.sin(x * 5.2 + 0.6) + 18 * Math.sin(x * 9 + t * 2.6)) * (0.55 + 0.75 * Math.sin(Math.PI * x));
     return [x * 1000, 20 + t * 190 + bend - 34 * x * (t - 0.5)];
   });
-}
+};
 
 // Draws a smooth curve through the points.
-function smoothPath(points: Point[], end = points.length - 1) {
+const smoothPath = (points: Point[], end = points.length - 1) => {
   const n = (value: number) => Math.round(value);
   let path = `M${n(points[0][0])} ${n(points[0][1])}`;
   for (let i = 0; i < end; i++) {
@@ -24,14 +24,14 @@ function smoothPath(points: Point[], end = points.length - 1) {
     path += `C${n(from[0] + (to[0] - before[0]) / 6)} ${n(from[1] + (to[1] - before[1]) / 6)} ${n(to[0] - (after[0] - from[0]) / 6)} ${n(to[1] - (after[1] - from[1]) / 6)} ${n(to[0])} ${n(to[1])}`;
   }
   return path;
-}
+};
 
 const routes = Array.from({ length: ROUTES }, (_, route) => smoothPath(routePoints(route)));
 const main = routePoints(MAIN);
 const progress = smoothPath(main, DOT);
 
 // Starts at the side where reading starts, so it flips in Hebrew.
-export function RouteLines({ className }: { className?: string }) {
+export const RouteLines = ({ className }: { className?: string }) => {
   return (
     <div aria-hidden="true" className={`rtl:-scale-x-100 ${className}`}>
       <svg viewBox="0 0 1000 230" preserveAspectRatio="none" className="size-full fill-none [&_path]:[vector-effect:non-scaling-stroke]">
@@ -45,4 +45,4 @@ export function RouteLines({ className }: { className?: string }) {
       />
     </div>
   );
-}
+};

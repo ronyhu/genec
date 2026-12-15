@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import type { LessonSummary } from '@/core/course';
 import { ChevronIcon } from '../icons';
 
-export async function NextLesson({ courseId, lesson }: { courseId: string; lesson: LessonSummary }) {
+export const NextLesson = async ({ courseId, lesson }: { courseId: string; lesson: LessonSummary }) => {
   const t = await getTranslations('lesson');
   const ready = lesson.status === 'ready';
   const text = (
@@ -19,4 +19,4 @@ export async function NextLesson({ courseId, lesson }: { courseId: string; lesso
       <ChevronIcon className="scale-125 rtl:rotate-180" />
     </Link>
   );
-}
+};

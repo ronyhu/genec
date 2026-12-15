@@ -8,9 +8,9 @@ export const isLocale = (value: unknown): value is Locale => LOCALES.includes(va
 export const isTheme = (value: unknown): value is Theme => THEMES.includes(value as Theme);
 
 // Saved in cookies for now. They move to the users table once the database exists.
-export async function getPreferences(): Promise<{ locale: Locale; theme: Theme }> {
+export const getPreferences = async (): Promise<{ locale: Locale; theme: Theme }> => {
   const store = await cookies();
   const locale = store.get('locale')?.value;
   const theme = store.get('theme')?.value;
   return { locale: isLocale(locale) ? locale : DEFAULT_LOCALE, theme: isTheme(theme) ? theme : 'light' };
-}
+};

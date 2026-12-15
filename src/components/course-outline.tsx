@@ -9,7 +9,7 @@ import type { Course } from '@/core/course';
 import { direction } from '@/i18n/locales';
 import { ChevronIcon } from './icons';
 
-export function CourseOutline({ course }: { course: Course }) {
+export const CourseOutline = ({ course }: { course: Course }) => {
   const t = useTranslations('lesson');
   const tNav = useTranslations('nav');
   const { lessonId } = useParams<{ lessonId: string }>();
@@ -73,4 +73,4 @@ export function CourseOutline({ course }: { course: Course }) {
       </nav>
     </>
   );
-}
+};

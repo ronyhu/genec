@@ -14,20 +14,20 @@ import { getCourse, getLesson } from '@/samples';
 // A dynamic route: this one file serves every lesson. The names in [brackets] arrive in params.
 type Props = PageProps<'/courses/[courseId]/lessons/[lessonId]'>;
 
-async function loadLesson(params: Props['params']) {
+const loadLesson = async (params: Props['params']) => {
   const { courseId, lessonId } = await params;
   const course = getCourse(courseId);
   const place = course && locateLesson(course, lessonId);
   const content = getLesson(courseId, lessonId);
   if (!course || !place || !content) notFound();
   return { course, content, ...place };
-}
+};
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export const generateMetadata = async ({ params }: Props): Promise<Metadata> => {
   return { title: (await loadLesson(params)).lesson.title };
-}
+};
 
-export default async function LessonPage({ params }: Props) {
+const LessonPage = async ({ params }: Props) => {
   const { course, module, lesson, number, next, content } = await loadLesson(params);
   const t = await getTranslations('lesson');
   return (
@@ -55,4 +55,6 @@ export default async function LessonPage({ params }: Props) {
       </div>
     </Panel>
   );
-}
+};
+
+export default LessonPage;

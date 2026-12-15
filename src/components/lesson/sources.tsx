@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { Source } from '@/core/lessons/lesson';
 
-export async function Sources({ sources }: { sources: Source[] }) {
+export const Sources = async ({ sources }: { sources: Source[] }) => {
   const t = await getTranslations('lesson');
   const languages = new Intl.DisplayNames(await getLocale(), { type: 'language' });
   return (
@@ -20,4 +20,4 @@ export async function Sources({ sources }: { sources: Source[] }) {
       </ul>
     </section>
   );
-}
+};
