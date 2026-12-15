@@ -44,7 +44,7 @@ test('the outline marks the current lesson and has no links to unwritten ones', 
   await expect(outline.locator('[aria-current=page]')).toHaveText('בניית פונקציות לארגון קוד ושימוש חוזר');
   await expect(outline.getByRole('listitem').getByRole('link')).toHaveCount(1);
   await outline.getByRole('link', { name: 'קורסים' }).click();
-  await expect(page.getByRole('heading', { name: 'מה תרצו ללמוד?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'הקורסים שלכם' })).toBeVisible();
 });
 
 test('on a phone the lesson fits and the outline opens from a button', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { getCourse, getLesson } from '../../samples';
-import { locateLesson } from '../course';
+import { countLessons, firstReadyLesson, locateLesson } from '../course';
 import { readBlocks } from './blocks';
 import { exerciseSchema } from './exercises';
 import { paragraphs, parseInline } from './inline';
@@ -41,6 +41,8 @@ test('finds a lesson and the one after it, also across modules', () => {
   expect(locateLesson(course, '2')).toMatchObject({ number: 2, module: { title: 'A' }, next: { id: '3' } });
   expect(locateLesson(course, '3')?.next).toBeNull();
   expect(locateLesson(course, 'x')).toBeNull();
+  expect(countLessons(course)).toBe(3);
+  expect(firstReadyLesson(course)).toBeNull();
 });
 
 test.each(['python', 'architecture', 'stocks', 'python-en'])('every ready lesson in the %s sample is complete', (id) => {

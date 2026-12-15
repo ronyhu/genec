@@ -34,7 +34,7 @@ export const ChoiceExercise = ({ exercise, number }: { exercise: ExerciseOf<'cho
           );
         })}
       </div>
-      <div role="status" className="text-base leading-relaxed empty:hidden">
+      <div role="status" className="text-base leading-relaxed empty:-mt-4">
         {picked !== null && (correct
           ? <><strong className="text-success"><bdi>{t('correct')}</bdi></strong> <RichText>{exercise.explanation}</RichText></>
           : <span className="text-accent-ink"><bdi>{t('tryAgain')}</bdi></span>)}
