@@ -4,7 +4,7 @@ import { getPreferences } from '@/preferences';
 import { MoonIcon, SunIcon } from './icons';
 import { SegmentedSwitch } from './segmented-switch';
 
-export async function ThemeSwitch() {
+export const ThemeSwitch = async () => {
   const t = await getTranslations('settings');
   const { theme } = await getPreferences();
   return (
@@ -18,4 +18,4 @@ export async function ThemeSwitch() {
       ]}
     />
   );
-}
+};

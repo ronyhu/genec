@@ -26,3 +26,22 @@ export const SettingsIcon = () => (
     <circle cx="8" cy="15" r="2.6" />
   </svg>
 );
+
+// Points the way you read in English. Rotate it for other directions.
+export const ChevronIcon = ({ className = '' }: { className?: string }) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" strokeWidth="1.8" {...shared} className={`shrink-0 ${className}`}>
+    <path d="M6 3.5 10.5 8 6 12.5" />
+  </svg>
+);
+
+export const CheckIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" strokeWidth="2.2" {...shared}>
+    <path d="M3.5 9.5l3.6 3.6L14.5 5.5" />
+  </svg>
+);
+
+export const CrossIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" strokeWidth="2.2" {...shared}>
+    <path d="M5 5l8 8M13 5l-8 8" />
+  </svg>
+);

@@ -11,6 +11,24 @@
     "notReady": "You can't create a course yet. We'll add this in one of the next steps.",
     "ideas": { "python": "Python", "architecture": "Introduction to architecture", "stocks": "The stock market", "photography": "Photography" }
   },
+  "lesson": {
+    "outline": "Course content",
+    "position": "Lesson {number} of {total}",
+    "planned": "Not written yet",
+    "inThisLesson": "In this lesson",
+    "practice": "Practice",
+    "question": "Question {number}",
+    "correct": "Correct!",
+    "tryAgain": "Not yet. Try another answer.",
+    "sources": "Sources and further reading",
+    "newTab": "opens in a new tab",
+    "next": "Next lesson",
+    "unsupported": "This part of the lesson can't be shown."
+  },
+  "notFound": {
+    "title": "We couldn't find this page",
+    "back": "All courses"
+  },
   "settings": {
     "title": "Settings",
     "language": "Interface language",

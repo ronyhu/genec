@@ -1,12 +1,12 @@
 // One form per option. Pressing a button runs the action on the server.
 type Option = { value: string; label: string; icon?: React.ReactNode; lang?: string };
 
-export function SegmentedSwitch({ label, options, selected, action }: {
+export const SegmentedSwitch = ({ label, options, selected, action }: {
   label: string;
   options: Option[];
   selected: string;
   action: (value: string) => Promise<void>;
-}) {
+}) => {
   return (
     <div role="group" aria-label={label} className="flex gap-1 rounded-xl bg-soft p-1">
       {options.map((option) => (
@@ -23,4 +23,4 @@ export function SegmentedSwitch({ label, options, selected, action }: {
       ))}
     </div>
   );
-}
+};

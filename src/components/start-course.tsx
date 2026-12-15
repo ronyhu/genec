@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 
-export function StartCourse() {
+export const StartCourse = () => {
   const t = useTranslations('home');
   const [subject, setSubject] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -49,4 +49,4 @@ export function StartCourse() {
       </div>
     </form>
   );
-}
+};

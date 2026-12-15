@@ -2,7 +2,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { setLocale } from '@/preferences/actions';
 import { SegmentedSwitch } from './segmented-switch';
 
-export async function LanguageSwitch() {
+export const LanguageSwitch = async () => {
   const t = await getTranslations('settings');
   return (
     <SegmentedSwitch
@@ -15,4 +15,4 @@ export async function LanguageSwitch() {
       ]}
     />
   );
-}
+};

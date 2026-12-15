@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 
+/* Follows the nearest direction, so an English lesson stays left to right inside the Hebrew interface. */
+@custom-variant rtl (&:dir(rtl));
+@custom-variant ltr (&:dir(ltr));
+
 /* The whole palette lives here. Change a color once and every screen follows. */
 :root {
   color-scheme: light;
@@ -96,6 +100,10 @@
   }
   [dir='rtl'] body::before {
     transform: scaleX(-1);
+  }
+  /* The code font draws >= and != as single symbols. Learners need to see what to type. */
+  code {
+    font-variant-ligatures: none;
   }
   button:not(:disabled) {
     cursor: pointer;

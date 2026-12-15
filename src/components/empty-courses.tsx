@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 
 // Outlines of course cards show what will fill this space.
-export async function EmptyCourses() {
+export const EmptyCourses = async () => {
   const t = await getTranslations('home');
   return (
     <section className="flex flex-1 flex-col gap-4 px-4 pt-6 sm:px-6 lg:px-8">
@@ -16,9 +16,9 @@ export async function EmptyCourses() {
       </div>
     </section>
   );
-}
+};
 
-function CardOutline({ className = 'flex' }: { className?: string }) {
+const CardOutline = ({ className = 'flex' }: { className?: string }) => {
   return (
     <div className={`min-h-0 flex-col gap-3 overflow-hidden rounded-[14px] border border-line bg-panel/60 p-5 ${className}`}>
       <svg viewBox="0 0 320 44" preserveAspectRatio="none" className="min-h-0 w-full flex-1 fill-none stroke-route-main/70 rtl:-scale-x-100">
@@ -29,4 +29,4 @@ function CardOutline({ className = 'flex' }: { className?: string }) {
       <div className="mt-1 h-8 shrink-0 rounded-lg bg-soft" />
     </div>
   );
-}
+};
