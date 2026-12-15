@@ -1,0 +1,184 @@
+{
+  "course": {
+    "id": "python-en",
+    "title": "Practical Data Analysis with Python for Beginners",
+    "language": "en",
+    "modules": [
+      {
+        "title": "Storing and Organizing Data",
+        "lessons": [
+          {
+            "id": "1-1",
+            "title": "Storing Numbers and Text in Variables",
+            "description": "You will understand how to assign values to variables and perform basic arithmetic and string operations.",
+            "status": "planned"
+          },
+          {
+            "id": "1-2",
+            "title": "Grouping Multiple Items in Lists",
+            "description": "You will be able to create, access, and modify ordered collections of data using Python lists.",
+            "status": "planned"
+          },
+          {
+            "id": "1-3",
+            "title": "Labeling Data with Dictionaries",
+            "description": "You will understand how to store key-value pairs to represent structured information like a single data record.",
+            "status": "planned"
+          }
+        ]
+      },
+      {
+        "title": "Automating Logic and Repetition",
+        "lessons": [
+          {
+            "id": "2-1",
+            "title": "Making Decisions with If-Else Statements",
+            "description": "You will be able to write conditional statements that change program behavior based on specific criteria.",
+            "status": "planned"
+          },
+          {
+            "id": "2-2",
+            "title": "Repeating Actions with For Loops",
+            "description": "You will understand how to iterate through lists and dictionaries to process multiple items efficiently.",
+            "status": "ready"
+          },
+          {
+            "id": "2-3",
+            "title": "Writing Reusable Code with Functions",
+            "description": "You will be able to define custom functions to encapsulate specific data analysis steps.",
+            "status": "planned"
+          }
+        ]
+      },
+      {
+        "title": "Loading and Inspecting Datasets",
+        "lessons": [
+          {
+            "id": "3-1",
+            "title": "Reading CSV Files with the Built-in CSV Module",
+            "description": "You will be able to open, read, and parse comma-separated value files without external libraries.",
+            "status": "planned"
+          },
+          {
+            "id": "3-2",
+            "title": "Inspecting Data Structure and Summary Statistics",
+            "description": "You will be able to write loops and functions to calculate row counts, averages, and extreme values in a dataset.",
+            "status": "planned"
+          },
+          {
+            "id": "3-3",
+            "title": "Filtering and Cleaning Raw Data",
+            "description": "You will understand how to remove missing values and filter rows based on specific conditions.",
+            "status": "planned"
+          }
+        ]
+      },
+      {
+        "title": "Analyzing and Summarizing Results",
+        "lessons": [
+          {
+            "id": "4-1",
+            "title": "Aggregating Data with Grouping Logic",
+            "description": "You will be able to calculate subtotals and categorized summaries using custom loops and dictionaries.",
+            "status": "planned"
+          },
+          {
+            "id": "4-2",
+            "title": "Sorting and Ranking Data",
+            "description": "You will understand how to sort datasets to find top performers or bottom outliers.",
+            "status": "planned"
+          },
+          {
+            "id": "4-3",
+            "title": "Exporting Analysis Results to New Files",
+            "description": "You will be able to write processed data back out to a new CSV file to share their findings.",
+            "status": "planned"
+          }
+        ]
+      }
+    ]
+  },
+  "lessons": {
+    "2-2": {
+      "blocks": [
+        {
+          "type": "text",
+          "heading": "Handling Multiple Data Points Efficiently",
+          "text": "Imagine you are analyzing daily sales figures for your small online store. You have collected a list of daily revenue numbers for a week: 120, 300, 250, 410, 190, 500, and 350. If you want to calculate the total or print out a message for each day, writing a separate print statement for every single number would be repetitive and tedious. When working with datasets containing hundreds or thousands of rows, manual repetition becomes impossible. This is where the for loop comes in. A for loop allows you to repeat a block of code automatically for every item inside a collection, such as a list."
+        },
+        {
+          "type": "code",
+          "heading": "The Anatomy of a For Loop",
+          "code": "daily_sales = [120, 300, 250, 410, 190, 500, 350]\n\nfor sale in daily_sales:\n    print(sale)"
+        },
+        {
+          "type": "text",
+          "heading": "Understanding How the Loop Operates",
+          "text": "Let's break down what happens in the code above. The keyword `for` begins the loop statement. The variable `sale` is a temporary placeholder name that you choose; during each round of repetition, Python assigns the next item from the `daily_sales` list to `sale`. The colon `:` at the end of the line tells Python that a block of indented code is about to follow. Every line indented underneath the `for` statement runs once for each item in the list. On the first round, `sale` is 120 and the print command runs. On the second round, `sale` becomes 300, and so on, until every item has been processed."
+        },
+        {
+          "type": "steps",
+          "heading": "How to Write Your Own Loop",
+          "steps": [
+            "Identify the list or collection of data you want to process.",
+            "Choose a clear, singular name for your temporary loop variable (like `sale` for a list of sales).",
+            "Write the `for` keyword followed by your variable, the `in` keyword, and your list name, ending with a colon.",
+            "Indent the actions you want to perform on each individual item underneath."
+          ]
+        },
+        {
+          "type": "code",
+          "heading": "Accumulating Totals Inside a Loop",
+          "code": "daily_sales = [120, 300, 250, 410, 190, 500, 350]\ntotal_revenue = 0\n\nfor sale in daily_sales:\n    total_revenue = total_revenue + sale\n\nprint(total_revenue)"
+        },
+        {
+          "type": "callout",
+          "heading": "The Importance of Indentation",
+          "text": "Python uses indentation (spaces at the beginning of a line) to determine which code belongs inside the loop and which code runs after the loop has finished. If you forget to indent the line inside the loop, Python will raise an indentation error."
+        }
+      ],
+      "exercises": [
+        {
+          "type": "choice",
+          "id": "2-2-1",
+          "question": "You have a list named `temperatures = [22, 25, 19, 30]`. Which code snippet correctly prints each temperature multiplied by 2?",
+          "options": [
+            "`for temp in temperatures:\n    print(temp * 2)`",
+            "`print(temperatures * 2)`",
+            "`for temperatures in temp:\n    print(temp * 2)`",
+            "`print(temp * 2) for temp in temperatures`"
+          ],
+          "correctOption": 0,
+          "explanation": "This option correctly uses the `for` keyword, iterates through each item using a temporary variable `temp`, and indents the operation inside the loop block."
+        },
+        {
+          "type": "choice",
+          "id": "2-2-2",
+          "question": "What is the purpose of the temporary loop variable (such as `sale` in `for sale in daily_sales:`)?",
+          "options": [
+            "It permanently deletes items from the original list one by one.",
+            "It represents the current item being processed during the current iteration of the loop.",
+            "It counts how many total items are inside the list automatically.",
+            "It stores the final accumulated sum of all items in the list."
+          ],
+          "correctOption": 1,
+          "explanation": "The loop variable holds the value of the current item in the iteration sequence so you can reference or modify it inside the loop body."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Hands-on: Python - Loops / Python - Loops / Foundations of Data Science",
+          "url": "https://training.galaxyproject.org/training-material//topics/data-science/tutorials/python-loops/tutorial.html",
+          "language": "en",
+          "reason": "Provides a clear and foundational comparison between manual code repetition and using for loops."
+        },
+        {
+          "title": "Python for Loop: A Beginner's Tutorial",
+          "url": "https://www.dataquest.io/blog/python-for-loop-tutorial",
+          "language": "en",
+          "reason": "Explains the concept of iterable objects and how iteration variables update during each pass of the loop."
+        }
+      ]
+    }
+  }
+}
