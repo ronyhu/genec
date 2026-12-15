@@ -1,0 +1,56 @@
+import { expect, test } from '@playwright/test';
+
+test('starts in Hebrew, right to left, in light mode', async ({ page }) => {
+  await page.goto('/');
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('lang', 'he');
+  await expect(html).toHaveAttribute('dir', 'rtl');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('heading', { name: 'מה תרצו ללמוד?' })).toBeVisible();
+});
+
+test('language and theme change and stay after a reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'הגדרות' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'Dark' }).click();
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+  await expect(html).toHaveAttribute('dir', 'ltr');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('heading', { name: 'What would you like to learn?' })).toBeVisible();
+});
+
+test('a course needs a subject', async ({ page }) => {
+  await page.goto('/');
+  const start = page.getByRole('button', { name: 'להתחיל' });
+  await expect(start).toBeDisabled();
+  await page.getByRole('button', { name: 'פייתון' }).click();
+  await expect(page.getByLabel('נושא הקורס')).toHaveValue('פייתון');
+  await expect(start).toBeEnabled();
+});
+
+for (const width of [390, 768, 1360]) {
+  test(`the page and settings fit at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await page.getByRole('button', { name: 'הגדרות' }).click();
+    const box = (await page.getByRole('dialog').boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+}
+
+test('the subject box sits at the bottom of the window', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page.getByText('עדיין אין לכם קורסים.')).toBeVisible();
+  const box = (await page.getByLabel('נושא הקורס').boundingBox())!;
+  expect(box.y + box.height).toBeGreaterThan(840);
+  expect(box.y + box.height).toBeLessThanOrEqual(900);
+});

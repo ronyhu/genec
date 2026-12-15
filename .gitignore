@@ -1,0 +1,14 @@
+# API keys
+.env*
+!.env.example
+
+node_modules/
+.next/
+.DS_Store
+quality-test/results/
+
+# App
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/

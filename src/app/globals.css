@@ -1,0 +1,107 @@
+@import 'tailwindcss';
+
+/* The whole palette lives here. Change a color once and every screen follows. */
+:root {
+  color-scheme: light;
+  --app: #f3edf3; /* behind everything */
+  --glow-accent: rgb(245 132 101 / 0.34); /* the soft light in the corners */
+  --glow-plum: rgb(122 78 148 / 0.3);
+  --sheet: rgb(255 255 255 / 0.8); /* the large page surface, lets the glow through */
+  --sheet-edge: rgb(255 255 255 / 0.9);
+  --panel: #ffffff; /* cards, inputs, popovers */
+  --selected: rgb(255 255 255 / 0.75);
+  --soft: #f4eef4;
+  --soft-strong: #e8dfe8;
+  --line: #e6dee8;
+  --line-strong: #cfc2d4;
+  --route: #d9cddd; /* the fine path lines */
+  --route-main: #b29fba;
+  --ink: #251a2c;
+  --muted: #65576c;
+  --accent: #f58465;
+  --on-accent: #2b120c;
+  --accent-ink: #a83a1f;
+  --success: #1b6650;
+  --success-soft: #e3f2ec;
+  --shadow: rgb(37 26 44 / 0.16);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --app: #17111c;
+  --glow-accent: rgb(245 132 101 / 0.22);
+  --glow-plum: rgb(122 78 148 / 0.38);
+  --sheet: rgb(33 26 40 / 0.82);
+  --sheet-edge: rgb(255 255 255 / 0.08);
+  --panel: #282030;
+  --selected: rgb(255 255 255 / 0.09);
+  --soft: #372c42;
+  --soft-strong: #43364e;
+  --line: #3b3044;
+  --line-strong: #5c4d66;
+  --route: #463a50;
+  --route-main: #7d6b88;
+  --ink: #f6f0f5;
+  --muted: #bfb1c6;
+  --accent: #ff9478;
+  --on-accent: #2b120c;
+  --accent-ink: #ffb09b;
+  --success: #a5e5cf;
+  --success-soft: #29443c;
+  --shadow: rgb(0 0 0 / 0.5);
+}
+
+/* Makes the colors available to Tailwind, for example bg-panel or text-muted. */
+@theme inline {
+  --color-app: var(--app);
+  --color-sheet: var(--sheet);
+  --color-sheet-edge: var(--sheet-edge);
+  --color-panel: var(--panel);
+  --color-selected: var(--selected);
+  --color-soft: var(--soft);
+  --color-soft-strong: var(--soft-strong);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-route: var(--route);
+  --color-route-main: var(--route-main);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --shadow-popover: 0 12px 32px var(--shadow);
+  --shadow-raised: 0 1px 2px rgb(37 26 44 / 0.05), 0 8px 24px -8px var(--shadow);
+  --shadow-sheet: 0 1px 2px rgb(37 26 44 / 0.04), 0 12px 32px -14px var(--shadow);
+  --font-sans: var(--font-assistant), Arial, sans-serif;
+  --font-heading: var(--font-rubik), Arial, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+}
+
+@layer base {
+  body {
+    background: var(--app);
+    color: var(--ink);
+  }
+  /* Two soft lights: coral where reading starts, plum in the opposite corner. They stay still while the page scrolls. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(900px 620px at 8% -8%, var(--glow-accent), transparent 70%),
+      radial-gradient(1000px 800px at 106% 108%, var(--glow-plum), transparent 70%);
+  }
+  [dir='rtl'] body::before {
+    transform: scaleX(-1);
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :is(a, button, input):focus-visible {
+    outline: 3px solid var(--accent-ink);
+    outline-offset: 2px;
+  }
+}

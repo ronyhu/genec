@@ -1,0 +1,28 @@
+const shared = { 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', className: 'shrink-0' } as const;
+
+export const SunIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" strokeWidth="1.8" {...shared}>
+    <circle cx="9" cy="9" r="3.4" />
+    <path d="M9 1.5v1.6M9 14.9v1.6M1.5 9h1.6M14.9 9h1.6M3.7 3.7l1.1 1.1M13.2 13.2l1.1 1.1M3.7 14.3l1.1-1.1M13.2 4.8l1.1-1.1" />
+  </svg>
+);
+
+export const MoonIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" strokeWidth="1.8" {...shared}>
+    <path d="M15 11.2A6.6 6.6 0 0 1 6.8 3a6.6 6.6 0 1 0 8.2 8.2z" />
+  </svg>
+);
+
+export const PathIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 22 22" strokeWidth="2.2" {...shared}>
+    <path d="M2 17C7 17 6 6 11 6s4 8 9 3" />
+  </svg>
+);
+
+export const SettingsIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 22 22" strokeWidth="2.2" {...shared}>
+    <path d="M3 7h8M17 7h2M3 15h2M11 15h8" />
+    <circle cx="14" cy="7" r="2.6" />
+    <circle cx="8" cy="15" r="2.6" />
+  </svg>
+);
