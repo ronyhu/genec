@@ -1,17 +1,38 @@
 import { getTranslations } from 'next-intl/server';
+import { CourseCard } from '@/components/course-card';
 import { EmptyCourses } from '@/components/empty-courses';
 import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { StartCourse } from '@/components/start-course';
+import { getCourses } from '@/samples';
 
 const HomePage = async () => {
   const t = await getTranslations('home');
+  const courses = await getCourses();
+
+  if (courses.length === 0) {
+    return (
+      <Panel>
+        <PageHeader title={t('title')} description={t('description')} />
+        <EmptyCourses />
+        <div className="p-4 sm:p-6 lg:px-8 lg:pb-7">
+          <StartCourse label={t('subject')} />
+        </div>
+      </Panel>
+    );
+  }
+
   return (
     <Panel>
-      <PageHeader title={t('title')} description={t('description')} />
-      <EmptyCourses />
-      <div className="p-4 sm:p-6 lg:px-8 lg:pb-7">
-        <StartCourse />
+      <PageHeader compact title={t('coursesTitle')} description={t('coursesDescription')} />
+      <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {courses.map((course) => <CourseCard key={course.id} course={course} />)}
+        </div>
+      </div>
+      {/* Stays in view on wide screens while the cards scroll behind it. */}
+      <div className="border-t border-line p-4 sm:p-6 lg:sticky lg:bottom-0 lg:z-1 lg:bg-panel/85 lg:px-8 lg:py-4 lg:backdrop-blur-lg">
+        <StartCourse compact label={t('anotherSubject')} />
       </div>
     </Panel>
   );

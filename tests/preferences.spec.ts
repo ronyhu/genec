@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 
+// These tests start from the empty home, before any course exists.
+test.beforeEach(({ context, baseURL }) => context.addCookies([{ name: 'samples', value: 'none', url: baseURL! }]));
+
 test('starts in Hebrew, right to left, in light mode', async ({ page }) => {
   await page.goto('/');
   const html = page.locator('html');

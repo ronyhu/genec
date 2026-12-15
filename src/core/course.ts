@@ -14,3 +14,9 @@ export const locateLesson = (course: Course, lessonId: string) => {
   if (index === -1) return null;
   return { ...all[index], next: all[index + 1]?.lesson ?? null };
 };
+
+export const countLessons = (course: Course) => course.modules.reduce((sum, module) => sum + module.lessons.length, 0);
+
+// Until progress is saved, a course opens at its first written lesson.
+export const firstReadyLesson = (course: Course) =>
+  course.modules.flatMap((module) => module.lessons).find((lesson) => lesson.status === 'ready') ?? null;
