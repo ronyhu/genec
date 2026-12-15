@@ -6,6 +6,7 @@
     "modules": [
       {
         "title": "Storing and Organizing Data",
+        "reason": "This module introduces basic data types and structures needed to hold information in a program.",
         "lessons": [
           {
             "id": "1-1",
@@ -29,6 +30,7 @@
       },
       {
         "title": "Automating Logic and Repetition",
+        "reason": "This module teaches how to make decisions and process large amounts of data automatically.",
         "lessons": [
           {
             "id": "2-1",
@@ -52,6 +54,7 @@
       },
       {
         "title": "Loading and Inspecting Datasets",
+        "reason": "This module moves you from raw Python concepts to working with real tabular data files.",
         "lessons": [
           {
             "id": "3-1",
@@ -75,6 +78,7 @@
       },
       {
         "title": "Analyzing and Summarizing Results",
+        "reason": "This final module focuses on answering specific questions from data and presenting the findings clearly.",
         "lessons": [
           {
             "id": "4-1",
@@ -96,7 +100,11 @@
           }
         ]
       }
-    ]
+    ],
+    "project": {
+      "title": "Automated Sales Report Generator",
+      "brief": "Write a Python program that reads a raw CSV file containing store sales data, calculates total revenue and best-selling products, filters out incomplete records, and writes a neat summary report to a new file."
+    }
   },
   "lessons": {
     "2-2": {

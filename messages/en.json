@@ -12,11 +12,17 @@
     "lessons": "{count, plural, one {# lesson} other {# lessons}}",
     "modules": "{count, plural, one {# module} other {# modules}}",
     "readyLesson": "Ready to read",
-    "openLesson": "Open lesson",
+    "openCourse": "Open course",
     "subject": "Course subject",
     "start": "Start",
     "notReady": "You can't create a course yet. We'll add this in one of the next steps.",
     "ideas": { "python": "Python", "architecture": "Introduction to architecture", "stocks": "The stock market", "photography": "Photography" }
+  },
+  "course": {
+    "read": "Read: <title>_</title>",
+    "readyCount": "{ready, plural, =0 {Not written yet} other {# of {total} lessons ready}}",
+    "project": "Final project",
+    "projectOptional": "Optional, highly recommended"
   },
   "lesson": {
     "outline": "Course content",

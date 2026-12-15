@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { CourseCard } from '@/components/course-card';
+import { CourseCard } from '@/components/course/course-card';
 import { EmptyCourses } from '@/components/empty-courses';
 import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';

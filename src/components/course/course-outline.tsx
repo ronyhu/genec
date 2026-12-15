@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Course } from '@/core/course';
 import { direction } from '@/i18n/locales';
-import { ChevronIcon } from './icons';
+import { ChevronIcon } from '../icons';
 
 export const CourseOutline = ({ course }: { course: Course }) => {
   const t = useTranslations('lesson');
@@ -39,7 +39,7 @@ export const CourseOutline = ({ course }: { course: Course }) => {
           <ChevronIcon className="ltr:rotate-180" />
           {tNav('courses')}
         </Link>
-        <p className="px-3 font-heading text-[17px] leading-snug font-semibold text-balance">{course.title}</p>
+        <Link href={`/courses/${course.id}`} className="px-3 font-heading text-[17px] leading-snug font-semibold text-balance hover:underline">{course.title}</Link>
         <div className="flex flex-col gap-1">
           {course.modules.map((module, index) => (
             <details key={index} open={module.lessons.some((lesson) => lesson.id === lessonId)} className="group">
