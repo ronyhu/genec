@@ -4,19 +4,22 @@ import { checkSubject, checkText } from '../src/ai/onboarding';
 
 const subjects: Record<string, string[]> = {
   ok: [
-    'צילום', 'בישול', 'פסיכולוגיה', 'פייתון', 'ספרדית', 'photography', 'cooking', 'digital marketing', 'Rust', 'guitar',
-    // a direction inside a broad field
-    'היסטוריה של רומא', 'תולדות מדינת ישראל', 'מלחמת העולם השנייה', 'השקעות למתחילים', 'אכילה בריאה', 'היסטוריה של כפתורים', 'תורת המוזיקה', 'the science of sleep', 'European history', 'music theory', 'running a small business', 'English for work', 'physics', 'world history',
+    // the user's examples
+    'בישול', 'אפייה', 'Python', 'programming fundamentals', 'architecture', 'עיצוב פנים', 'marketing', 'שיווק דיגיטלי', 'טיפוח העור', 'makeup',
+    'צילום', 'פסיכולוגיה', 'ספרדית', 'guitar', 'היסטוריה של רומא', 'European history', 'music theory', 'physics',
     // not in the prompt
-    'גינון', 'אסטרונומיה', 'סריגה', 'יין', 'יוגה', 'אפייה', 'כתיבה יוצרת', 'שחייה', 'astronomy', 'knitting', 'surfing', 'economics', 'chemistry', 'first aid', 'poker', 'public speaking',
+    'גינון', 'אסטרונומיה', 'סריגה', 'יין', 'חשבונאות', 'economics', 'surfing', 'first aid', 'public speaking', 'chess', 'carpentry', 'אילוף כלבים', 'philosophy', 'תפירה',
   ],
-  unfocused: [
-    'היסטוריה', 'מדע', 'שפות', 'מוזיקה', 'כסף', 'אכילה', 'החיים', 'history', 'science', 'business', 'languages', 'eating', 'things',
+  too_broad: ['היסטוריה', 'מדע', 'שפות', 'music', 'art', 'sports', /* not in the prompt */ 'מחשבים', 'הנדסה', 'culture', 'business'],
+  not_a_subject: [
+    // the user's examples
+    'לבכות', 'אכילה', 'ויסות רגשי', 'crying', 'eating', 'emotional regulation',
     // not in the prompt
-    'אמנות', 'ספורט', 'מחשבים', 'בריאות', 'טכנולוגיה', 'ילדים', 'תרבות', 'art', 'sports', 'computers', 'health', 'technology', 'culture', 'engineering', 'work',
+    'לישון', 'לחכות', 'אושר', 'כעס', 'ללכת', 'ביטחון עצמי', 'להיות נחמד', 'חברים', 'breathing', 'boredom', 'love', 'walking', 'being popular', 'a chair', 'my cat',
+    'אומנות הישיבה', 'mastering laziness', 'the science of blinking',
   ],
-  // Both answers are reasonable. Printed for a person to judge.
-  either: ['תכנות', 'פילוסופיה', 'אהבה', 'כלבים', 'programming', 'philosophy', 'marketing', 'love', 'fashion', 'Go'],
+  // The line isn't obvious. Printed for a person to judge.
+  either: ['ניהול זמן', 'הורות', 'מדיטציה', 'time management', 'parenting', 'mindfulness', 'negotiation', 'poker', 'astrology'],
   unclear: ['דגכעיח', 'asdfgh'],
   off_topic: ['מה השעה עכשיו?', 'write an email to my boss'],
 };

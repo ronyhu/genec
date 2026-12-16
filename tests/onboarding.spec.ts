@@ -114,11 +114,11 @@ test('the questions fit a phone', async ({ page }) => {
 
 test('a subject without a direction gets suggestions, and one of them starts the course', async ({ page }) => {
   await start(page, 'היסטוריה');
-  await expect(page.getByText('מה תרצו ללמוד על ״היסטוריה״?')).toBeVisible();
-  // Another unfocused subject is questioned too, but a suggestion is always accepted.
+  await expect(page.getByText('מה תרצו ללמוד בתחום ״היסטוריה״?')).toBeVisible();
+  // Not a subject at all, but there are real subjects close to it. A suggestion isn't asked to be narrower.
   await page.getByLabel('מה עוד תרצו ללמוד?').fill('אכילה');
   await page.getByRole('button', { name: 'להתחיל' }).click();
-  await expect(page.getByText('מה תרצו ללמוד על ״אכילה״?')).toBeVisible();
+  await expect(page.getByText('״אכילה״ הוא לא נושא לקורס מלא')).toBeVisible();
   await page.getByRole('button', { name: 'בישול ביתי' }).click();
   await expect(title(page)).toHaveText('מה תרצו לדעת לעשות בסוף הקורס?');
   await expect(page.getByRole('banner')).toContainText('בישול ביתי');
@@ -162,4 +162,14 @@ test('without a safety check there is no course', async ({ page }) => {
   await expect(page.getByText('הגענו למכסה היומית')).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('article').filter({ hasText: /בדיקה נפלה|מכסה/ })).toHaveCount(0);
+});
+
+test('something that is not a field or a skill does not become a course', async ({ page }) => {
+  await start(page, 'לבכות');
+  await expect(page.getByText('״לבכות״ הוא לא נושא לקורס מלא')).toBeVisible();
+  await expect(page.getByText('כמו בישול, עיצוב פנים או פייתון')).toBeVisible();
+  await page.getByLabel('מה עוד תרצו ללמוד?').fill('נושא תקול'); // and neither does anything we couldn't check
+  await page.getByRole('button', { name: 'להתחיל' }).click();
+  await expect(page.getByText('לא הצלחנו לבדוק את הנושא')).toBeVisible();
+  await expect(page).toHaveURL('/');
 });

@@ -16,14 +16,14 @@ type Refusal = Exclude<SafetyResult, 'allowed'>;
 export type Problem = TextProblem | Refusal | 'invalid';
 export type SubjectProblem = NonNullable<SubjectCheck> | { problem: Refusal | 'invalid'; suggestions: [] };
 
-// A subject picked from our own suggestions isn't asked to be narrower again, but it's still checked for safety:
-// the browser sends it, and anything from the browser can be changed on the way.
+// A subject picked from our own suggestions isn't asked to be narrower again. Every other rule still applies,
+// because the browser sends it, and anything from the browser can be changed on the way.
 export const startCourse = async (input: string, suggested = false): Promise<SubjectProblem> => {
   const subject = cleanText(String(input));
   if (!subject || subject.length > MAX_SUBJECT) return { problem: 'invalid', suggestions: [] };
   const [safety, result] = await Promise.all([checkSafety({ subject }), checkSubject(subject)]);
   if (safety !== 'allowed') return { problem: safety, suggestions: [] };
-  if (result && !(suggested === true && result.problem === 'unfocused')) return result;
+  if (result && !(suggested === true && result.problem === 'too_broad')) return result;
   redirect(`/new/${await createDraft(subject)}/goal`);
 };
 

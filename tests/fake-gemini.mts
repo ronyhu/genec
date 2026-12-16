@@ -15,9 +15,11 @@ const reply = (prompt: string) => {
   }
   if (prompt.includes('Verdicts:')) {
     const answer = typed('answer');
+    if (answer === 'נושא תקול') return null;
     const suggestions = ['בישול ביתי', 'תזונה נכונה', 'היסטוריה של האוכל'];
-    if (['אכילה', 'היסטוריה', 'בישול ביתי'].includes(answer)) return { verdict: 'unfocused', suggestions };
-    return { suggestions: [], verdict: answer.includes('חתולים') ? 'off_topic' : answer.includes('בלבול') ? 'unclear' : typed('subject') ? 'relevant' : 'focused' };
+    if (answer === 'לבכות') return { reason: '', verdict: 'not_a_subject', suggestions: [] };
+    if (['אכילה', 'היסטוריה', 'בישול ביתי'].includes(answer)) return { reason: '', verdict: answer === 'אכילה' ? 'not_a_subject' : 'too_broad', suggestions };
+    return { reason: '', suggestions: [], verdict: answer.includes('חתולים') ? 'off_topic' : answer.includes('בלבול') ? 'unclear' : typed('subject') ? 'relevant' : 'subject' };
   }
   if (typed('subject').includes('תקלה')) return null;
   const questions = [

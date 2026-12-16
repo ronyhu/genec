@@ -11,6 +11,8 @@ export const StartCourse = ({ label, compact, start }: { label: string; compact?
   const [subject, setSubject] = useState('');
   const [problem, setProblem] = useState<SubjectProblem | { problem: 'failed'; suggestions: [] } | null>(null);
   const [asked, setAsked] = useState<string>(); // the subject we asked to narrow down
+  const kind = problem?.problem;
+  const suggestions = problem?.suggestions ?? [];
   const [starting, startTransition] = useTransition();
   const ideas = [t('ideas.python'), t('ideas.architecture'), t('ideas.stocks'), t('ideas.photography')];
 
@@ -25,7 +27,7 @@ export const StartCourse = ({ label, compact, start }: { label: string; compact?
         const result = await start(value, suggested);
         if (!result) return; // the questions are opening
         setProblem(result);
-        if (result.problem === 'unfocused') setAsked(value);
+        setAsked(value);
       } catch {
         setProblem({ problem: 'failed', suggestions: [] });
       }
@@ -41,14 +43,14 @@ export const StartCourse = ({ label, compact, start }: { label: string; compact?
       }}
     >
       <div role="alert" className={`basis-full empty:-mb-3 ${compact ? 'lg:mb-3 lg:empty:mb-0' : ''}`}>
-        {problem?.problem === 'unfocused' ? (
+        {kind === 'too_broad' || kind === 'not_a_subject' ? (
           <div className="flex flex-col gap-3 rounded-xl border border-line bg-panel p-4 shadow-raised">
             <div>
-              <p className="font-semibold"><bdi>{t('unfocused.title', { subject: asked ?? '' })}</bdi></p>
-              <p className="text-[15px] text-muted">{t('unfocused.text')}</p>
+              <p className="font-semibold"><bdi>{t(`narrow.${kind}.title`, { subject: asked ?? '' })}</bdi></p>
+              <p className="text-[15px] text-muted">{t(`narrow.${kind}.${suggestions.length ? 'text' : 'alone'}`)}</p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {problem.suggestions.map((suggestion) => (
+            <div className="flex flex-wrap gap-2 empty:hidden">
+              {suggestions.map((suggestion) => (
                 <button
                   key={suggestion}
                   type="button"
@@ -64,7 +66,7 @@ export const StartCourse = ({ label, compact, start }: { label: string; compact?
               ))}
             </div>
           </div>
-        ) : problem && <p className="text-[15px] text-accent-ink">{t(`problems.${problem.problem}`)}</p>}
+        ) : kind && <p className="text-[15px] text-accent-ink">{t(`problems.${kind}`)}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <label htmlFor="subject" className="text-[15px] font-semibold">{label}</label>
