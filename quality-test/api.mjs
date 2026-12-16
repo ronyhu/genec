@@ -21,6 +21,7 @@ export async function askGemini(prompt, schema, attempt = 1) {
   usage.requests += 1;
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
     method: 'POST',
+    signal: AbortSignal.timeout(90_000),
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY.trim() },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -32,6 +33,7 @@ export async function askGemini(prompt, schema, attempt = 1) {
   if (!res.ok) {
     if (res.status >= 500 && attempt < 6) {
       overloads += 1;
+      console.error(`  ${MODEL}: ${res.status}, trying again`);
       await sleep(PAUSE_MS * attempt); // the service is often overloaded, so wait longer each time
       return askGemini(prompt, schema, attempt + 1);
     }

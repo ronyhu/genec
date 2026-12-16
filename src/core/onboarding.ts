@@ -45,7 +45,7 @@ const CORE_RULES: Record<CoreKey, Rules> = {
   goal: { pick: 'none', text: 'free', optional: true },
   level: { pick: 'one', options: ['overview', 'practical', 'deep'] },
   time: { pick: 'one', options: ['light', 'regular', 'intensive'], text: 'date' },
-  style: { pick: 'many', options: ['practice', 'reading', 'video', 'examples'] },
+  style: { pick: 'many', options: ['practice', 'reading', 'video', 'examples', EVERYTHING], alone: EVERYTHING },
   language: { pick: 'one' },
 };
 

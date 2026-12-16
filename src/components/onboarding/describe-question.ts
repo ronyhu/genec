@@ -50,6 +50,6 @@ export const describeQuestion = (t: Translate, locale: string, draft: Draft, key
     case 'time':
       return { ...view, textLabel: t('deadline'), options: (['light', 'regular', 'intensive'] as const).map((value) => ({ value, label: t(`time.${value}`), description: t(`time.${value}Hint`) })) };
     case 'style':
-      return { ...view, options: (['practice', 'reading', 'video', 'examples'] as const).map((value) => ({ value, label: t(`style.${value}`), description: t(`style.${value}Hint`) })) };
+      return { ...view, options: (['practice', 'reading', 'video', 'examples', EVERYTHING] as const).map((value) => ({ value, label: t(`style.${value}`), description: t(`style.${value}Hint`) })) };
   }
 };

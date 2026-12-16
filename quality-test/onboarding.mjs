@@ -1,5 +1,5 @@
 // Compares models on the two onboarding tasks: writing subject-specific questions and checking typed answers.
-// Usage: GEMINI_MODEL=... node --env-file=.env.local quality-test/onboarding.mjs
+// Usage: [ONLY=questions] GEMINI_MODEL=... node --env-file=.env.local quality-test/onboarding.mjs
 import { mkdir, writeFile } from 'node:fs/promises';
 import { MODEL, askGemini, overloadCount, usage } from './api.mjs';
 
@@ -77,12 +77,16 @@ const timed = async (name, prompt, schema) => {
     const data = await askGemini(prompt, schema);
     return { data, seconds: (Date.now() - start) / 1000, retries: overloadCount() - overloads };
   } catch (error) {
+    console.error(`  ${name}: ${error.message}`);
     results.failures.push(`${name}: ${error.message}`);
     return null;
   }
 };
-for (const c of questionCases) results.questions[c.name] = await timed(c.name, questionsPrompt(c), questionsSchema);
-for (const [expected, subject, question, answer] of checkCases) {
+for (const c of questionCases) {
+  results.questions[c.name] = await timed(c.name, questionsPrompt(c), questionsSchema);
+  console.error(`${c.name}: ${results.questions[c.name] ? 'done' : 'failed'}`);
+}
+for (const [expected, subject, question, answer] of process.env.ONLY === 'questions' ? [] : checkCases) {
   const result = await timed(answer, checkPrompt({ subject, question, answer }), checkSchema);
   if (result) results.checks.push({ expected, got: result.data.verdict, answer, seconds: result.seconds, retries: result.retries });
 }

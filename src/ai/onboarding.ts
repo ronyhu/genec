@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TAILORED_QUESTIONS, tailoredQuestionSchema, type TailoredKey, type TailoredQuestion } from '../core/onboarding';
+import { hasMixedWord } from '../core/text';
 import type { Locale } from '../i18n/locales';
 import { askGemini } from './gemini';
 import { MODELS } from './models';
@@ -67,7 +68,7 @@ Rules:
         description: z.string().trim().describe('A few words that make the option clear'),
       })).min(2).max(6),
     })),
-  });
+  }).refine((reply) => !hasMixedWord(JSON.stringify(reply)), 'A word mixes two alphabets.'); // askGemini then tries again
   const { questions } = await askGemini({ model: MODELS.writeQuestions, prompt, shape, tries: 4, timeout: 30_000 });
   const result: Partial<Record<TailoredKey, TailoredQuestion>> = {};
   for (const { topic, ...question } of questions) {

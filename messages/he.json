@@ -66,7 +66,7 @@
     "time": {"light": "עד שעתיים", "lightHint": "שיעורים קצרים, קצב רגוע", "regular": "3 עד 5 שעות", "regularHint": "התקדמות קבועה מדי שבוע", "intensive": "6 שעות ומעלה", "intensiveHint": "קצב מהיר והרבה תרגול"},
     "deadline": "יש תאריך יעד? (לא חובה)",
     "until": "עד {date}",
-    "style": {"practice": "תרגול", "practiceHint": "ללמוד דרך עשייה", "reading": "קריאה", "readingHint": "הסברים כתובים ומסודרים", "video": "סרטונים", "videoHint": "לראות איך עושים את זה", "examples": "דוגמאות מהחיים", "examplesHint": "להבין דרך מקרים אמיתיים"},
+    "style": {"practice": "תרגול", "practiceHint": "ללמוד דרך עשייה", "reading": "קריאה", "readingHint": "הסברים כתובים ומסודרים", "video": "סרטונים", "videoHint": "לראות איך עושים את זה", "examples": "דוגמאות מהחיים", "examplesHint": "להבין דרך מקרים אמיתיים", "everything": "הכול", "everythingHint": "שילוב של כל הדרכים"},
     "otherLanguage": "או שפה אחרת",
     "chooseLanguage": "לבחור שפה",
     "none": "עוד שום דבר מאלה",

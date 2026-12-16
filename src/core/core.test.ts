@@ -6,6 +6,7 @@ import { checkAnswer, exerciseSchema } from './lessons/exercises';
 import { nextQuestion, questionKeys, questionRules, readAnswer, type Draft } from './onboarding';
 import { paragraphs, parseInline } from './lessons/inline';
 import { readLesson } from './lessons/lesson';
+import { hasMixedWord } from './text';
 
 describe('blocks', () => {
   test('one block we cannot read does not affect the others', () => {
@@ -89,6 +90,11 @@ test.each(samples)('every ready lesson in the $course.id sample is complete', ({
   }
 });
 
+test('finds words that mix Hebrew with another alphabet', () => {
+  for (const text of ['שליפת נتונים', 'לפقلות פעם אחת']) expect(hasMixedWord(text)).toBe(true);
+  for (const text of ['ניתוח נתונים ב-Python', 'המילה مرحبا בערבית', 'שפת Rust', 'ה-API']) expect(hasMixedWord(text)).toBe(false);
+});
+
 describe('onboarding', () => {
   const tailored = (labels: string[]) => ({ question: '?', hint: '', options: labels.map((label) => ({ label, description: '' })) });
   const draft: Draft = { id: 'd', subject: 'S', answers: {}, tailored: { knowledge: tailored(['a', 'b']), focus: tailored([]) } };
@@ -103,6 +109,9 @@ describe('onboarding', () => {
     for (const code of ['xx', 'he-IL-x', '../he']) expect(read('language', [code])).toBeNull();
     expect(read('time', ['light'], '2027-02-01')).not.toBeNull();
     for (const date of ['2027-02-31', 'soon']) expect(read('time', ['light'], date)).toBeNull();
+    expect(read('style', ['practice', 'video'])).not.toBeNull();
+    expect(read('style', ['everything'])).not.toBeNull();
+    expect(read('style', ['everything', 'video'])).toBeNull();
     expect(read('knowledge', ['a', 'b'])).not.toBeNull();
     expect(read('knowledge', ['a', 'none'])).toBeNull();
     expect(read('knowledge', [], 'x'.repeat(301))).toBeNull();

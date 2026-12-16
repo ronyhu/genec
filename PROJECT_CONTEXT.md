@@ -105,7 +105,7 @@ Build order (approved 2026-12-16):
 1. **Built, being refined:** project setup, colors, fonts, languages, light and dark mode, empty home, settings. Visual identity and layout must be settled before step 2 (user's decision)
 2. Home and lesson screens, using the lessons already generated as sample content. Lesson screen: merged. Course cards: merged. Course page: merged. Step 2 is done
 3. Database: courses, lessons and progress. PostgreSQL in Docker. Branch `database`: merged. Branch `progress` (saved answers, finished lessons, real progress): merged. Step 3 is done
-4. Creating a course, in two branches (approved 2026-12-16). `onboarding`: questions and summary, built, waiting for review. Then `syllabus`: building, reviewing, editing and approving it, with a small background worker brought forward from step 5. Lessons stay unwritten until step 5
+4. Creating a course, in two branches (approved 2026-12-16). `onboarding`: questions and summary, built, tried and liked by the user, waiting for merge. Then `syllabus`: building, reviewing, editing and approving it, with a small background worker brought forward from step 5. Lessons stay unwritten until step 5
 5. Real generation with the background worker
 
 ---
@@ -215,6 +215,8 @@ Target: about 6-8 questions, mostly selectable answers with room for free text.
 - Typed text is checked by Gemini before it's saved. Off-topic and unclear answers are explained and never saved. If Gemini can't be reached, the text is accepted unchecked, so the syllabus step must also treat it only as information.
 - If the tailored questions can't be written, the learner can retry or answer general questions in free text.
 - A note by every typed answer asks people not to enter personal details, because Google may use free-tier input.
+- **Onboarding models (tested 2026-12-16):** Flash-Lite checks answers and writes the questions. It passed all 12 answer checks after the prompt was improved, and writes relevant questions within seconds, with occasional Hebrew slips. 3.8 Flash never answered, over 25 minutes of retries and four more tries. The user tried photography, Rust and digital marketing and was happy with the questions. Replies with a word that mixes alphabets are rejected and asked again.
+- The learning style question has an "All" option (user's request).
 - Models are set in `src/ai/models.ts`. Only `src/ai/gemini.ts` talks to Gemini. Browser tests use a fake Gemini (`tests/fake-gemini.mts`), so they use no quota.
 
 Self-rated levels are unreliable, so onboarding also asks about concrete experience.
