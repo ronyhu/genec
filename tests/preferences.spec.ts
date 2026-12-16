@@ -1,7 +1,15 @@
 import { expect, test } from '@playwright/test';
+import { connect } from '../src/db/client';
+import { users } from '../src/db/schema';
+import { TEST_DATABASE_URL } from './database';
 
-// These tests start from the empty home, before any course exists.
-test.beforeEach(({ context, baseURL }) => context.addCookies([{ name: 'samples', value: 'none', url: baseURL! }]));
+// These tests run before any course exists. Each one starts from the default settings.
+const db = connect(TEST_DATABASE_URL);
+test.beforeEach(() => db.update(users).set({ locale: 'he', theme: 'light' }));
+test.afterAll(async () => {
+  await db.update(users).set({ locale: 'he', theme: 'light' });
+  await db.$client.end();
+});
 
 test('starts in Hebrew, right to left, in light mode', async ({ page }) => {
   await page.goto('/');

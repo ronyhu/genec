@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { coursePath, lessonPath } from './database';
 
-const COURSE = '/courses/python';
+const COURSE = coursePath('python');
 
 test('the module you can read in starts open, and others open with a click', async ({ page }) => {
   await page.goto(COURSE);
@@ -17,7 +18,7 @@ test('you can go from the course to a lesson and back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(COURSE);
   await page.getByRole('link', { name: /^לקרוא:/ }).click();
-  await expect(page).toHaveURL(`${COURSE}/lessons/3-1`);
+  await expect(page).toHaveURL(lessonPath('python', '3-1'));
   await page.getByRole('link', { name: 'פייתון למתחילים: מצעדים ראשונים ועד ניתוח נתונים' }).click();
   await expect(page).toHaveURL(COURSE);
   await expect(page.getByText('רשות, מומלץ מאוד')).toBeVisible();
@@ -32,5 +33,7 @@ for (const width of [390, 768, 1440]) {
 }
 
 test('a course that does not exist shows the not found page', async ({ page }) => {
-  expect((await page.goto('/courses/missing'))?.status()).toBe(404);
+  for (const path of ['/courses/not-an-id', coursePath('missing')]) {
+    expect((await page.goto(path))?.status()).toBe(404);
+  }
 });

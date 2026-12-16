@@ -9,16 +9,16 @@ import { Sources } from '@/components/lesson/sources';
 import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { locateLesson } from '@/core/course';
-import { getCourse, getLesson } from '@/samples';
+import { getCourse, getLessonContent } from '@/db/courses';
 
 // A dynamic route: this one file serves every lesson. The names in [brackets] arrive in params.
 type Props = PageProps<'/courses/[courseId]/lessons/[lessonId]'>;
 
 const loadLesson = async (params: Props['params']) => {
   const { courseId, lessonId } = await params;
-  const course = getCourse(courseId);
+  const course = await getCourse(courseId);
   const place = course && locateLesson(course, lessonId);
-  const content = getLesson(courseId, lessonId);
+  const content = place && await getLessonContent(lessonId);
   if (!course || !place || !content) notFound();
   return { course, content, ...place };
 };

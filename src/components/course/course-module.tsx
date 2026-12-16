@@ -5,11 +5,11 @@ import { ChevronIcon } from '../icons';
 import { PathStep } from './path-step';
 
 // <details> is the browser's own collapsible section, so this needs no JavaScript of ours.
-export const CourseModule = async ({ courseId, module, number, open }: { courseId: string; module: Module; number: number; open: boolean }) => {
+export const CourseModule = async ({ courseId, module, number, open, last }: { courseId: string; module: Module; number: number; open: boolean; last: boolean }) => {
   const t = await getTranslations('course');
   const ready = countReadyLessons(module);
   return (
-    <PathStep active={ready > 0}>
+    <PathStep active={ready > 0} last={last}>
       <details open={open} className="group rounded-[14px] border border-line bg-panel shadow-raised">
         <summary className="flex min-h-16 cursor-pointer list-none items-center gap-4 rounded-[14px] px-4 py-3 hover:bg-soft/50 sm:px-5 [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 flex-1 flex-col gap-x-6 gap-y-0.5 lg:flex-row lg:items-center">

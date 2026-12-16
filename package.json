@@ -3,18 +3,25 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "npm run db:start && next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test:browser": "playwright test",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run lint && npm test && npm run test:browser"
+    "check": "npm run typecheck && npm run lint && npm test && npm run test:browser",
+    "db:start": "docker compose up --detach --wait && drizzle-kit migrate",
+    "db:stop": "docker compose stop",
+    "db:generate": "drizzle-kit generate",
+    "db:seed": "tsx --env-file=.env.local src/db/seed.mts",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "drizzle-orm": "^0.45.4",
     "next": "16.5.2",
     "next-intl": "^4.17.3",
+    "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "^4.6.7"
@@ -23,11 +30,14 @@
     "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.2",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },

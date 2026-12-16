@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { coursePath } from './database';
 
 test('a course card opens its course page, wherever you click it', async ({ page }) => {
   await page.goto('/');
@@ -6,7 +7,7 @@ test('a course card opens its course page, wherever you click it', async ({ page
   const card = page.getByRole('article').filter({ hasText: 'מבוא לאדריכלות' });
   await expect(card.getByRole('link')).toHaveCount(1);
   await card.click({ position: { x: 20, y: 20 } });
-  await expect(page).toHaveURL('/courses/architecture');
+  await expect(page).toHaveURL(coursePath('architecture'));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('מבוא לאדריכלות: ללמוד לקרוא מבנים וערים');
 });
 

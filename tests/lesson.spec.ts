@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { coursePath, lessonPath } from './database';
 
-const HEBREW = '/courses/python/lessons/3-1';
-const ENGLISH = '/courses/python-en/lessons/2-2';
+const HEBREW = lessonPath('python', '3-1');
+const ENGLISH = lessonPath('python-en', '2-2');
 
 test('an exercise says whether the answer is right and lets you try again', async ({ page }) => {
   await page.goto(HEBREW);
@@ -57,7 +58,12 @@ test('on a phone the lesson fits and the outline opens from a button', async ({ 
   await expect(outline).toBeVisible();
 });
 
-for (const path of ['/courses/python/lessons/1-1', '/courses/python/lessons/constructor', '/courses/missing/lessons/1-1']) {
+for (const path of [
+  lessonPath('python', '1-1'), // not written yet
+  `${coursePath('python')}/lessons/not-an-id`,
+  lessonPath('architecture', '2-3').replace(coursePath('architecture'), coursePath('python')), // a lesson from another course
+  '/courses/not-an-id/lessons/1',
+]) {
   test(`${path} shows the not found page`, async ({ page }) => {
     expect((await page.goto(path))?.status()).toBe(404);
     await expect(page.getByRole('heading', { name: 'לא מצאנו את הדף הזה' })).toBeVisible();

@@ -1,0 +1,91 @@
+// The tables. After a change here, run `npm run db:generate` to create a migration, and commit both.
+import { sql } from 'drizzle-orm';
+import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+
+const id = () => uuid('id').primaryKey().defaultRandom();
+const position = () => integer('position').notNull(); // order within the parent, from 1
+const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
+
+export const users = pgTable('users', {
+  id: id(),
+  name: text('name'),
+  locale: text('locale', { enum: ['he', 'en'] }).notNull().default('he'),
+  theme: text('theme', { enum: ['light', 'dark'] }).notNull().default('light'),
+});
+
+// Course content. Deleting a course deletes everything below it.
+
+export const courses = pgTable('courses', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  subject: text('subject').notNull(),
+  goal: text('goal'),
+  language: text('language').notNull(),
+  createdAt: timestamptz('created_at').notNull().defaultNow(),
+}, (table) => [index().on(table.userId)]);
+
+export const modules = pgTable('modules', {
+  id: id(),
+  courseId: uuid('course_id').notNull().references(() => courses.id, { onDelete: 'cascade' }),
+  position: position(),
+  title: text('title').notNull(),
+  reason: text('reason').notNull(),
+}, (table) => [unique().on(table.courseId, table.position)]);
+
+export const lessons = pgTable('lessons', {
+  id: id(),
+  moduleId: uuid('module_id').notNull().references(() => modules.id, { onDelete: 'cascade' }),
+  position: position(),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  status: text('status', { enum: ['planned', 'ready'] }).notNull().default('planned'),
+  content: jsonb('content').$type<unknown[]>(), // blocks, checked by core/lessons when read
+}, (table) => [
+  unique().on(table.moduleId, table.position),
+  check('ready_lessons_have_content', sql`${table.status} <> 'ready' or ${table.content} is not null`),
+]);
+
+export const exercises = pgTable('exercises', {
+  id: id(),
+  lessonId: uuid('lesson_id').notNull().references(() => lessons.id, { onDelete: 'cascade' }),
+  position: position(),
+  type: text('type').notNull(),
+  content: jsonb('content').$type<Record<string, unknown>>().notNull(), // depends on the type
+}, (table) => [unique().on(table.lessonId, table.position)]);
+
+export const sources = pgTable('sources', {
+  id: id(),
+  lessonId: uuid('lesson_id').notNull().references(() => lessons.id, { onDelete: 'cascade' }),
+  position: position(),
+  title: text('title').notNull(),
+  url: text('url').notNull(),
+  language: text('language').notNull(),
+  reason: text('reason').notNull(),
+}, (table) => [unique().on(table.lessonId, table.position)]);
+
+export const projects = pgTable('projects', {
+  id: id(),
+  courseId: uuid('course_id').notNull().unique().references(() => courses.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  brief: text('brief').notNull(),
+});
+
+// Personal activity. Each row has its own user, so courses could be shared one day.
+
+export const lessonProgress = pgTable('lesson_progress', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  lessonId: uuid('lesson_id').notNull().references(() => lessons.id, { onDelete: 'cascade' }),
+  startedAt: timestamptz('started_at').notNull().defaultNow(),
+  completedAt: timestamptz('completed_at'),
+}, (table) => [unique().on(table.userId, table.lessonId), index().on(table.lessonId)]);
+
+export const exerciseAttempts = pgTable('exercise_attempts', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  exerciseId: uuid('exercise_id').notNull().references(() => exercises.id, { onDelete: 'cascade' }),
+  answer: jsonb('answer').notNull(), // depends on the exercise type
+  correct: boolean('correct').notNull(),
+  createdAt: timestamptz('created_at').notNull().defaultNow(),
+}, (table) => [index().on(table.userId, table.exerciseId, table.createdAt), index().on(table.exerciseId)]);
