@@ -14,7 +14,7 @@ const loadCourses = async (courseId?: string): Promise<Course[]> => {
     .select({ course: courses, project: { title: projects.title, brief: projects.brief } })
     .from(courses)
     .leftJoin(projects, eq(projects.courseId, courses.id))
-    .where(and(eq(courses.userId, user.id), courseId ? eq(courses.id, courseId) : undefined))
+    .where(and(eq(courses.userId, user.id), eq(courses.status, 'active'), courseId ? eq(courses.id, courseId) : undefined))
     .orderBy(desc(courses.createdAt), asc(courses.id));
   if (rows.length === 0) return [];
 

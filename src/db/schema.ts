@@ -1,6 +1,7 @@
 // The tables. After a change here, run `npm run db:generate` to create a migration, and commit both.
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import type { TailoredQuestion } from '../core/onboarding';
 
 const id = () => uuid('id').primaryKey().defaultRandom();
 const position = () => integer('position').notNull(); // order within the parent, from 1
@@ -22,8 +23,19 @@ export const courses = pgTable('courses', {
   subject: text('subject').notNull(),
   goal: text('goal'),
   language: text('language').notNull(),
+  status: text('status', { enum: ['onboarding', 'active'] }).notNull().default('active'), // onboarding: still answering questions
   createdAt: timestamptz('created_at').notNull().defaultNow(),
 }, (table) => [index().on(table.userId)]);
+
+// One row per onboarding question. Questions written for the subject also keep their text here.
+export const courseAnswers = pgTable('course_answers', {
+  id: id(),
+  courseId: uuid('course_id').notNull().references(() => courses.id, { onDelete: 'cascade' }),
+  question: text('question').notNull(), // a key from core/onboarding
+  tailored: jsonb('tailored').$type<TailoredQuestion>(),
+  selected: jsonb('selected').$type<string[]>(), // null until answered
+  text: text('text').notNull().default(''),
+}, (table) => [unique().on(table.courseId, table.question)]);
 
 export const modules = pgTable('modules', {
   id: id(),
