@@ -16,3 +16,12 @@ const choiceExercise = z
 export const exerciseSchema = z.discriminatedUnion('type', [choiceExercise]);
 export type Exercise = z.infer<typeof exerciseSchema>;
 export type ExerciseOf<Type extends Exercise['type']> = Extract<Exercise, { type: Type }>;
+
+// How each type reads and checks an answer. Null means it isn't a valid answer to this exercise.
+const checks: { [Type in Exercise['type']]: (exercise: ExerciseOf<Type>, answer: unknown) => { correct: boolean } | null } = {
+  // The answer is the index of the chosen option.
+  choice: (exercise, answer) =>
+    typeof answer === 'number' && answer in exercise.options ? { correct: answer === exercise.correctOption } : null,
+};
+
+export const checkAnswer = (exercise: Exercise, answer: unknown) => checks[exercise.type](exercise, answer);

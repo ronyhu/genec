@@ -5,13 +5,16 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import type { Course } from '@/core/course';
+import { courseProgress, type Course } from '@/core/course';
 import { direction } from '@/i18n/locales';
-import { ChevronIcon } from '../icons';
+import { CheckIcon, ChevronIcon } from '../icons';
+import { ProgressBar } from '../progress-bar';
 
 export const CourseOutline = ({ course }: { course: Course }) => {
   const t = useTranslations('lesson');
   const tNav = useTranslations('nav');
+  const tCourse = useTranslations('course');
+  const progress = courseProgress(course);
   const { lessonId } = useParams<{ lessonId: string }>();
   const [openOn, setOpenOn] = useState<string | null>(null); // remembers the lesson, so moving to another one closes it
   const open = openOn === lessonId;
@@ -40,6 +43,10 @@ export const CourseOutline = ({ course }: { course: Course }) => {
           {tNav('courses')}
         </Link>
         <Link href={`/courses/${course.id}`} className="px-3 font-heading text-[17px] leading-snug font-semibold text-balance hover:underline">{course.title}</Link>
+        <div className="flex flex-col gap-1.5 px-3 pb-1">
+          <ProgressBar {...progress} />
+          <p className="text-sm text-muted"><bdi>{tCourse('progress', progress)}</bdi></p>
+        </div>
         <div className="flex flex-col gap-1">
           {course.modules.map((module, index) => (
             <details key={index} open={module.lessons.some((lesson) => lesson.id === lessonId)} className="group">
@@ -54,10 +61,11 @@ export const CourseOutline = ({ course }: { course: Course }) => {
                       <Link
                         href={`/courses/${course.id}/lessons/${lesson.id}`}
                         aria-current={lesson.id === lessonId ? 'page' : undefined}
-                        className="relative flex min-h-11 items-center rounded-[10px] px-3 py-1.5 text-[15px] leading-snug hover:bg-selected aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:shadow-sm lg:min-h-9"
+                        className="relative flex min-h-11 items-center gap-2 rounded-[10px] px-3 py-1.5 text-[15px] leading-snug hover:bg-selected aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:shadow-sm lg:min-h-9"
                       >
                         {lesson.id === lessonId && <span className="absolute -start-[13px] size-3 rounded-full border-[2.5px] border-accent bg-panel" />}
-                        {lesson.title}
+                        <span className="flex-1">{lesson.title}</span>
+                        {lesson.completedAt && <><CheckIcon /><span className="sr-only"> ({t('completed')})</span></>}
                       </Link>
                     ) : (
                       <span className="flex min-h-11 items-center px-3 py-1.5 text-[15px] leading-snug text-muted lg:min-h-9">

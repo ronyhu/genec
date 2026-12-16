@@ -3,14 +3,25 @@
 // Runs in the browser, because it reacts to clicks. The rest of the lesson is plain HTML from the server.
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import type { ExerciseOf } from '@/core/lessons/exercises';
+import { checkAnswer, type ExerciseOf } from '@/core/lessons/exercises';
 import { CheckIcon, CrossIcon } from '../icons';
+import type { ExerciseProps } from './exercise';
 import { RichText } from './rich-text';
 
-export const ChoiceExercise = ({ exercise, number }: { exercise: ExerciseOf<'choice'>; number: number }) => {
+export const ChoiceExercise = ({ exercise, number, lastAnswer, save }: ExerciseProps<ExerciseOf<'choice'>>) => {
   const t = useTranslations('lesson');
-  const [picked, setPicked] = useState<number | null>(null); // saved to the database in step 3
+  const [picked, setPicked] = useState(checkAnswer(exercise, lastAnswer) ? (lastAnswer as number) : null);
+  const [failed, setFailed] = useState(false);
   const correct = picked === exercise.correctOption;
+
+  // Shows the result right away and saves in the background.
+  const pick = async (option: number) => {
+    if (option === picked && !failed) return;
+    setPicked(option);
+    setFailed(false);
+    if (!(await save(exercise.id, option).catch(() => false))) setFailed(true);
+  };
+
   return (
     <div role="group" aria-labelledby={`question-${exercise.id}`} className="flex flex-col gap-4 rounded-2xl border border-line bg-panel p-4 shadow-raised sm:p-6">
       <div className="flex flex-col gap-1">
@@ -25,7 +36,7 @@ export const ChoiceExercise = ({ exercise, number }: { exercise: ExerciseOf<'cho
             <button
               key={index}
               aria-pressed={selected}
-              onClick={() => setPicked(index)}
+              onClick={() => pick(index)}
               className={`flex min-h-12 items-center gap-3 rounded-xl border-[1.5px] px-4 py-2.5 text-start text-base leading-normal ${look}`}
             >
               <span className="min-w-0 flex-1"><RichText>{option}</RichText></span>
@@ -39,6 +50,7 @@ export const ChoiceExercise = ({ exercise, number }: { exercise: ExerciseOf<'cho
           ? <><strong className="text-success"><bdi>{t('correct')}</bdi></strong> <RichText>{exercise.explanation}</RichText></>
           : <span className="text-accent-ink"><bdi>{t('tryAgain')}</bdi></span>)}
       </div>
+      {failed && <p role="alert" className="text-sm text-muted"><bdi>{t('notSaved')}</bdi></p>}
     </div>
   );
 };

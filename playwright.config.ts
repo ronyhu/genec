@@ -11,7 +11,8 @@ export default defineConfig({
   projects: [
     { name: 'empty', testMatch: 'preferences.spec.ts' },
     { name: 'seed', testMatch: 'seed.setup.ts', dependencies: ['empty'] },
-    { name: 'courses', testIgnore: ['preferences.spec.ts', 'seed.setup.ts'], dependencies: ['seed'] },
+    { name: 'courses', testIgnore: ['preferences.spec.ts', 'seed.setup.ts', 'progress.spec.ts'], dependencies: ['seed'] },
+    { name: 'progress', testMatch: 'progress.spec.ts', dependencies: ['courses'] }, // last, because it changes the courses
   ],
   webServer: {
     command: 'docker compose up --detach --wait && tsx tests/prepare.mts && next build && next start --port 3100',

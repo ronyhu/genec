@@ -3,13 +3,17 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { LessonBlock } from '@/components/lesson/block';
 import { LessonExercise } from '@/components/lesson/exercise';
+import { FinishLesson } from '@/components/lesson/finish-lesson';
 import { LessonContents } from '@/components/lesson/lesson-contents';
 import { NextLesson } from '@/components/lesson/next-lesson';
 import { Sources } from '@/components/lesson/sources';
+import { StartLesson } from '@/components/lesson/start-lesson';
 import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { locateLesson } from '@/core/course';
 import { getCourse, getLessonContent } from '@/db/courses';
+import { getLastAnswers } from '@/db/progress';
+import { finishLesson, saveAnswer, startLesson } from './actions';
 
 // A dynamic route: this one file serves every lesson. The names in [brackets] arrive in params.
 type Props = PageProps<'/courses/[courseId]/lessons/[lessonId]'>;
@@ -29,9 +33,11 @@ export const generateMetadata = async ({ params }: Props): Promise<Metadata> => 
 
 const LessonPage = async ({ params }: Props) => {
   const { course, module, lesson, number, next, content } = await loadLesson(params);
+  const lastAnswers = await getLastAnswers(lesson.id);
   const t = await getTranslations('lesson');
   return (
     <Panel lang={course.language}>
+      <StartLesson key={lesson.id} start={startLesson.bind(null, lesson.id)} />
       <PageHeader
         label={<>{module.title} <span aria-hidden="true">·</span> <bdi>{t('position', { number, total: module.lessons.length })}</bdi></>}
         title={lesson.title}
@@ -45,11 +51,16 @@ const LessonPage = async ({ params }: Props) => {
           {content.exercises.length > 0 && (
             <section id="practice" className="flex scroll-mt-6 flex-col gap-5">
               <h2 className="font-heading text-2xl font-semibold">{t('practice')}</h2>
-              {content.exercises.map((exercise, index) => <LessonExercise key={exercise.id} exercise={exercise} number={index + 1} />)}
+              {content.exercises.map((exercise, index) => (
+                <LessonExercise key={exercise.id} exercise={exercise} number={index + 1} lastAnswer={lastAnswers[exercise.id]} save={saveAnswer} />
+              ))}
             </section>
           )}
           {content.sources.length > 0 && <Sources sources={content.sources} />}
-          {next && <NextLesson courseId={course.id} lesson={next} />}
+          <div className="flex flex-col gap-5 border-t border-line pt-8">
+            <FinishLesson completed={lesson.completedAt !== null} finish={finishLesson.bind(null, lesson.id)} />
+            {next && <NextLesson courseId={course.id} lesson={next} />}
+          </div>
         </div>
         <LessonContents content={content} />
       </div>

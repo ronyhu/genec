@@ -3,6 +3,8 @@ export type LessonSummary = {
   title: string;
   description: string;
   status: 'ready' | 'planned'; // planned: in the syllabus, but not written yet
+  startedAt: Date | null;
+  completedAt: Date | null;
 };
 export type Module = {
   title: string;
@@ -26,10 +28,21 @@ export const locateLesson = (course: Course, lessonId: string) => {
   return { ...all[index], next: all[index + 1]?.lesson ?? null };
 };
 
-export const countLessons = (course: Course) => course.modules.reduce((sum, module) => sum + module.lessons.length, 0);
+const allLessons = (course: Course) => course.modules.flatMap((module) => module.lessons);
+
+export const countLessons = (course: Course) => allLessons(course).length;
 
 export const countReadyLessons = (module: Module) => module.lessons.filter((lesson) => lesson.status === 'ready').length;
 
-// Until progress is saved, this is the lesson we suggest.
-export const firstReadyLesson = (course: Course) =>
-  course.modules.flatMap((module) => module.lessons).find((lesson) => lesson.status === 'ready') ?? null;
+export const countCompleted = (lessons: LessonSummary[]) => lessons.filter((lesson) => lesson.completedAt).length;
+
+export const courseProgress = (course: Course) => ({ completed: countCompleted(allLessons(course)), total: countLessons(course) });
+
+// The lesson to open next: the unfinished one opened last, otherwise the first unfinished one.
+// Null when every lesson written so far is done.
+export const suggestLesson = (course: Course) => {
+  const open = allLessons(course).filter((lesson) => lesson.status === 'ready' && !lesson.completedAt);
+  const started = open.filter((lesson) => lesson.startedAt).sort((a, b) => Number(b.startedAt) - Number(a.startedAt));
+  const lesson = started[0] ?? open[0];
+  return lesson ? { lesson, started: lesson === started[0] } : null;
+};

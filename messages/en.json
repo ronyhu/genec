@@ -2,6 +2,7 @@
   "app": { "name": "Genec" },
   "nav": { "label": "Navigation", "courses": "Courses" },
   "home": {
+    "continueLesson": "Continue lesson",
     "title": "What would you like to learn?",
     "description": "Any subject works: professional, practical or just something you're curious about. We'll ask a few short questions and build your course.",
     "empty": "You don't have any courses yet.",
@@ -19,12 +20,21 @@
     "ideas": { "python": "Python", "architecture": "Introduction to architecture", "stocks": "The stock market", "photography": "Photography" }
   },
   "course": {
+    "continue": "Continue: <title>_</title>",
+    "progress": "{completed} of {total, plural, one {# lesson} other {# lessons}} completed",
+    "caughtUp": "You've finished everything written so far",
+    "finished": "You've finished the course!",
     "read": "Read: <title>_</title>",
     "readyCount": "{ready, plural, =0 {Not written yet} other {# of {total} lessons ready}}",
     "project": "Final project",
     "projectOptional": "Optional, highly recommended"
   },
   "lesson": {
+    "completed": "Completed",
+    "finish": "Finish lesson",
+    "finished": "Lesson completed",
+    "unfinish": "Mark as not finished",
+    "notSaved": "We couldn't save your answer. Click it again.",
     "outline": "Course content",
     "position": "Lesson {number} of {total}",
     "planned": "Not written yet",

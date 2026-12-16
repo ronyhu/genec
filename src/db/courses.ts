@@ -1,14 +1,11 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { cache } from 'react';
-import { z } from 'zod';
 import type { Course } from '@/core/course';
 import { readLesson } from '@/core/lessons/lesson';
 import { getDatabase } from './client';
 import { getCurrentUser } from './current-user';
-import { courses, exercises, lessons, modules, projects, sources } from './schema';
-
-// PostgreSQL rejects an id that isn't a UUID with an error. For us it's simply a course that doesn't exist.
-const isId = (id: string) => z.guid().safeParse(id).success;
+import { isId } from './is-id';
+import { courses, exercises, lessonProgress, lessons, modules, projects, sources } from './schema';
 
 const loadCourses = async (courseId?: string): Promise<Course[]> => {
   const db = getDatabase();
@@ -24,9 +21,20 @@ const loadCourses = async (courseId?: string): Promise<Course[]> => {
   const moduleRows = await db.select().from(modules).where(inArray(modules.courseId, rows.map((row) => row.course.id))).orderBy(asc(modules.position));
   // Everything except the content, which is large and only needed on the lesson page.
   const lessonRows = await db
-    .select({ id: lessons.id, moduleId: lessons.moduleId, title: lessons.title, description: lessons.description, status: lessons.status })
+    .select({
+      moduleId: lessons.moduleId,
+      summary: {
+        id: lessons.id,
+        title: lessons.title,
+        description: lessons.description,
+        status: lessons.status,
+        startedAt: lessonProgress.startedAt,
+        completedAt: lessonProgress.completedAt,
+      },
+    })
     .from(lessons)
     .innerJoin(modules, eq(modules.id, lessons.moduleId))
+    .leftJoin(lessonProgress, and(eq(lessonProgress.lessonId, lessons.id), eq(lessonProgress.userId, user.id)))
     .where(inArray(modules.courseId, rows.map((row) => row.course.id)))
     .orderBy(asc(lessons.position));
 
@@ -38,9 +46,7 @@ const loadCourses = async (courseId?: string): Promise<Course[]> => {
     modules: moduleRows.filter((module) => module.courseId === course.id).map((module) => ({
       title: module.title,
       reason: module.reason,
-      lessons: lessonRows
-        .filter((lesson) => lesson.moduleId === module.id)
-        .map(({ id, title, description, status }) => ({ id, title, description, status })),
+      lessons: lessonRows.filter((lesson) => lesson.moduleId === module.id).map((lesson) => lesson.summary),
     })),
   }));
 };
@@ -48,6 +54,8 @@ const loadCourses = async (courseId?: string): Promise<Course[]> => {
 export const getCourses = () => loadCourses();
 
 export const getCourse = cache(async (courseId: string) => (isId(courseId) ? (await loadCourses(courseId))[0] ?? null : null));
+
+export const toExercise = ({ id, type, content }: typeof exercises.$inferSelect) => ({ ...content, id, type });
 
 // Call this only for a lesson that belongs to a course from getCourse, which checks whose course it is.
 export const getLessonContent = cache(async (lessonId: string) => {
@@ -60,7 +68,7 @@ export const getLessonContent = cache(async (lessonId: string) => {
   ]);
   return readLesson({
     blocks: lesson.blocks,
-    exercises: exerciseRows.map(({ id, type, content }) => ({ ...content, id, type })),
+    exercises: exerciseRows.map(toExercise),
     sources: sourceRows,
   });
 });
