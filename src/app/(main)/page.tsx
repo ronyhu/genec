@@ -4,7 +4,7 @@ import { EmptyCourses } from '@/components/empty-courses';
 import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { StartCourse } from '@/components/start-course';
-import { getCourses } from '@/samples';
+import { getCourses } from '@/db/courses';
 
 const HomePage = async () => {
   const t = await getTranslations('home');

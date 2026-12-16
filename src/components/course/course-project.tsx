@@ -1,9 +1,9 @@
 import { getTranslations } from 'next-intl/server';
-import type { Course } from '@/core/course';
+import type { Project } from '@/core/course';
 import { PathStep } from './path-step';
 
 // The end of the path.
-export const CourseProject = async ({ project }: { project: Course['project'] }) => {
+export const CourseProject = async ({ project }: { project: Project }) => {
   const t = await getTranslations('course');
   return (
     <PathStep last>

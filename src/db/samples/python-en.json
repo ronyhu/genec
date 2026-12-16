@@ -2,6 +2,8 @@
   "course": {
     "id": "python-en",
     "title": "Practical Data Analysis with Python for Beginners",
+    "subject": "Python",
+    "goal": "Write a small program that analyzes data",
     "language": "en",
     "modules": [
       {

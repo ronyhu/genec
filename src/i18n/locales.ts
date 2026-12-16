@@ -1,6 +1,5 @@
 export const LOCALES = ['he', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
-export const DEFAULT_LOCALE: Locale = 'he';
 
 // Courses can be in any language, not only the interface languages.
 const RTL_LANGUAGES = ['ar', 'fa', 'he', 'ur', 'yi'];

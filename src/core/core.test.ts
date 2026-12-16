@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { getCourse, getLesson } from '../../samples';
-import { countLessons, countReadyLessons, firstReadyLesson, locateLesson } from '../course';
-import { readBlocks } from './blocks';
-import { exerciseSchema } from './exercises';
-import { paragraphs, parseInline } from './inline';
+import { samples } from '../db/samples';
+import { countLessons, countReadyLessons, firstReadyLesson, locateLesson } from './course';
+import { readBlocks } from './lessons/blocks';
+import { exerciseSchema } from './lessons/exercises';
+import { paragraphs, parseInline } from './lessons/inline';
+import { readLesson } from './lessons/lesson';
 
 describe('blocks', () => {
   test('one block we cannot read does not affect the others', () => {
@@ -46,11 +47,11 @@ test('finds a lesson and the one after it, also across modules', () => {
   expect(firstReadyLesson(course)).toBeNull();
 });
 
-test.each(['python', 'architecture', 'stocks', 'python-en'])('every ready lesson in the %s sample is complete', (id) => {
-  const ready = getCourse(id)!.modules.flatMap((m) => m.lessons).filter((l) => l.status === 'ready');
+test.each(samples)('every ready lesson in the $course.id sample is complete', ({ course, lessons }) => {
+  const ready = course.modules.flatMap((module) => module.lessons).filter((lesson) => lesson.status === 'ready');
   expect(ready.length).toBeGreaterThan(0);
-  for (const { id: lessonId } of ready) {
-    const lesson = getLesson(id, lessonId)!;
+  for (const { id } of ready) {
+    const lesson = readLesson(lessons[id]);
     expect(lesson.blocks.some((block) => block.type === 'unsupported')).toBe(false);
     expect(lesson.exercises.length).toBeGreaterThan(0);
   }

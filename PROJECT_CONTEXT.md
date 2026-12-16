@@ -4,8 +4,8 @@ AI-powered personalized learning platform. This file records what has been discu
 
 - **Last updated:** 2026-12-16
 - **Current phase:** Implementation, step by step
-- **Code status:** the home, course and lesson screens and settings are built, in Hebrew/English and light/dark, with sample courses. No database or AI in the app yet. `quality-test/` holds the standalone AI tests
-- **Run it:** `nvm use`, then `npm run dev`, then open http://localhost:3000. Checks: `npm run check`
+- **Code status:** the home, course and lesson screens and settings are built, in Hebrew/English and light/dark, with sample courses in PostgreSQL. No AI in the app yet. `quality-test/` holds the standalone AI tests
+- **Run it:** `nvm use`, open Docker Desktop, then `npm run dev` (also starts the database and applies migrations), then open http://localhost:3000. Checks: `npm run check`
 - **Product name:** Genec, short for "Generate Course" (decided 2026-12-16)
 - **Logo (decided 2026-12-16):** direction D, a rounded lowercase wordmark with a coral "n" as a bridge. Files: `src/components/logo.tsx` and `src/app/icon.svg`. All directions: https://claude.ai/artifact/4EHVhjcGnJnPxVgxc9ELjH
 
@@ -49,9 +49,9 @@ Before implementing anything, explore a few visual directions and choose one tog
 - **Visual depth (decided 2026-12-16):** direction C, "Soft light": a still coral glow in the corner where reading starts and a plum glow in the opposite corner, behind a translucent page surface, with thin borders and soft shadows. Claude recommended B (aubergine frame); the user chose C. Keep the glow subtle and outside reading areas. Directions: https://claude.ai/artifact/YFHDXeBBREpqXKjepEGdF3
 - **Path motif (changed 2026-12-16):** many fine lines with one highlighted in coral replace the single thick path, which looked childish. Empty states show faint outlines of what will fill the space. The user likes both.
 - **Home layout (changed 2026-12-16):** uses the full width instead of a centered column. The title and fine lines are at the top, the subject box is at the bottom of the window, and an empty home shows card outlines with "You don't have any courses yet." between them.
-- **Course page (built 2026-12-16, not yet reviewed by the user):** modules along a path line, collapsible (user's choice). The module with a readable lesson starts open. Shows each module's reason, lesson status and the optional final project. Uses the regular menu, not the course outline. Not built yet because they need real data: progress, goal, syllabus suggestions, the daily limit message.
-- **Home with courses (built and approved 2026-12-16):** equal cards with a path drawing unique to each course, a shorter header, and a one-line subject box without suggestions that stays in view. No progress is shown until it can be saved. A card opens the course page. The cookie `samples=none` hides the samples to show the empty home.
-- **Lesson screen (built and approved 2026-12-16):** the course outline replaces the main menu at the side. The text column is at most 704 px wide, with a list of the lesson's parts beside it on wide screens. Order: lesson, practice, sources, next lesson. Content follows the course language's direction, whatever the interface language. Samples: `src/samples/`, at `/courses/python/lessons/3-1`, `/courses/architecture/lessons/2-3`, `/courses/stocks/lessons/3-1` and `/courses/python-en/lessons/2-2`. Not built yet: videos, quick feedback, progress, saved answers.
+- **Course page (built and approved 2026-12-16):** modules along a path line, collapsible (user's choice). The module with a readable lesson starts open. Shows each module's reason, lesson status and the optional final project. Uses the regular menu, not the course outline. Not built yet because they need real data: progress, goal, syllabus suggestions, the daily limit message.
+- **Home with courses (built and approved 2026-12-16):** equal cards with a path drawing unique to each course, a shorter header, and a one-line subject box without suggestions that stays in view. No progress is shown until it can be saved. A card opens the course page.
+- **Lesson screen (built and approved 2026-12-16):** the course outline replaces the main menu at the side. The text column is at most 704 px wide, with a list of the lesson's parts beside it on wide screens. Order: lesson, practice, sources, next lesson. Content follows the course language's direction, whatever the interface language. Not built yet: videos, quick feedback, progress, saved answers.
 - **Settings (changed 2026-12-16):** a small popover opened from the side menu, not a page. It holds language and theme, so the separate theme switch at the top of pages was removed.
 - Keep the current color combination, but colors must stay easy to customize. Screens use named color roles instead of fixed values, so the palette changes in one place.
 
@@ -103,8 +103,8 @@ All screens are mocked up in this design ("All screens" page on the canvas). The
 Build order (approved 2026-12-16):
 
 1. **Built, being refined:** project setup, colors, fonts, languages, light and dark mode, empty home, settings. Visual identity and layout must be settled before step 2 (user's decision)
-2. Home and lesson screens, using the lessons already generated as sample content. Lesson screen: merged. Course cards: merged. Course page: built on branch `course-page`, waiting for review. This completes step 2
-3. Database: courses, lessons and progress. PostgreSQL in Docker
+2. Home and lesson screens, using the lessons already generated as sample content. Lesson screen: merged. Course cards: merged. Course page: merged. Step 2 is done
+3. Database: courses, lessons and progress. PostgreSQL in Docker. Branch `database` (tables, samples, app reads from them): built, waiting for review. Next: branch `progress`
 4. Creating a course: onboarding, summary and syllabus review
 5. Real generation with the background worker
 
@@ -342,6 +342,15 @@ The user chooses a mode for each course. **In both modes, the full syllabus is v
 | submissions, submission_items | The user's work, as any number of text and link items |
 | generation_jobs | What to create, status, number of tries, when to try again |
 
+**Database (built 2026-12-16):** PostgreSQL 18 in Docker (`compose.yaml`), on port 5433 because the user's own PostgreSQL 15 uses 5432. Drizzle 0.45 (stable), without its relational queries, which change in 1.0. Switching to a local PostgreSQL only needs a new `DATABASE_URL`.
+
+- Tables exist for: users, courses, modules, lessons, exercises, sources, projects, lesson_progress, exercise_attempts. The others come with their features.
+- `courses` holds only title, subject, goal and language for now. Level, time, learning style, generation mode and status come with course creation (step 4).
+- **Migrations:** edit `src/db/schema.ts`, run `npm run db:generate -- --name what_changed`, read the SQL in `drizzle/`, commit both. `npm run dev` applies new ones. Never edit a merged migration; add a new one.
+- JSONB for lesson blocks, exercise content and answers, because they differ by type. Zod checks them when read.
+- No login yet: `src/db/current-user.ts` always returns one local user. Language and theme are saved on that user, no longer in cookies.
+- `npm run db:seed` adds the sample courses (`src/db/samples/`). Browser tests use their own `genec_test` database and a production build on port 3100.
+- **Decided for the `progress` branch:** a "Finish lesson" button completes a lesson; the last answers are shown when returning to a lesson, and every attempt is saved.
 - Course content is separate from personal activity. Attempts, progress and submissions record their own user, so courses could be shared later.
 - Future features add tables, such as `evaluations` for grading, instead of changing existing ones.
 - Progress counts are calculated, not stored.
@@ -392,7 +401,7 @@ None of the main technical choices. Decided 2026-12-16:
 
 - **Structure:** one package. `src/app` (pages), `src/components`, `src/core` (course rules and Zod shapes, with no knowledge of Next.js, the database or Gemini), `src/ai`, `src/db`, `src/worker`, `src/i18n`, `messages/` (interface text), `tests/`. Folders are created only when needed.
 - **Tools:** next-intl for interface languages, Playwright for browser tests, Vitest for logic tests (installed when `core` has logic). Node 24 through nvm, set in `.nvmrc`.
-- **Language and theme** are saved preferences, not part of the URL. They are in cookies until the users table exists.
+- **Language and theme** are saved preferences, not part of the URL. They are saved on the user in the database.
 - **Next.js `cacheComponents` is off** to keep the app simple.
 
 ---

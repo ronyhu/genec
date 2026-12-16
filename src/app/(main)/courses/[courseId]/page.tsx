@@ -7,11 +7,11 @@ import { CourseProject } from '@/components/course/course-project';
 import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { countLessons, countReadyLessons, firstReadyLesson } from '@/core/course';
-import { getCourse } from '@/samples';
+import { getCourse } from '@/db/courses';
 
 type Props = PageProps<'/courses/[courseId]'>;
 
-const loadCourse = async (params: Props['params']) => getCourse((await params).courseId) ?? notFound();
+const loadCourse = async (params: Props['params']) => (await getCourse((await params).courseId)) ?? notFound();
 
 export const generateMetadata = async ({ params }: Props): Promise<Metadata> => ({ title: (await loadCourse(params)).title });
 
@@ -35,9 +35,9 @@ const CoursePage = async ({ params }: Props) => {
       </PageHeader>
       <ol className="flex flex-col px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {course.modules.map((module, index) => (
-          <CourseModule key={index} courseId={course.id} module={module} number={index + 1} open={index === openModule} />
+          <CourseModule key={index} courseId={course.id} module={module} number={index + 1} open={index === openModule} last={!course.project && index === course.modules.length - 1} />
         ))}
-        <CourseProject project={course.project} />
+        {course.project && <CourseProject project={course.project} />}
       </ol>
     </Panel>
   );

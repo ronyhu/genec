@@ -2,6 +2,8 @@
   "course": {
     "id": "python",
     "title": "פייתון למתחילים: מצעדים ראשונים ועד ניתוח נתונים",
+    "subject": "Python",
+    "goal": "לכתוב תוכנה קטנה שמנתחת נתונים",
     "language": "he",
     "modules": [
       {

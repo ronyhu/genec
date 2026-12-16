@@ -1,0 +1,19 @@
+# The local database. `npm run dev` starts it. Only this computer can reach it, so the password isn't a secret.
+name: genec
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: genec
+      POSTGRES_PASSWORD: genec
+      POSTGRES_DB: genec
+    ports:
+      - "127.0.0.1:5433:5432" # 5433, because 5432 is often taken by another PostgreSQL
+    volumes:
+      - data:/var/lib/postgresql # keeps the data when the container stops
+    healthcheck:
+      test: pg_isready -U genec
+      interval: 1s
+      retries: 30
+volumes:
+  data:
