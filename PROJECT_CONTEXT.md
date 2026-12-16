@@ -212,7 +212,10 @@ Target: about 6-8 questions, mostly selectable answers with room for free text.
 - The question list and the rules for valid answers are in `src/core/onboarding.ts`. Moving a question means moving its key in one list.
 - `courses.status` is `onboarding` until the syllabus is approved. Every answer is a row in `course_answers`, which replaces the planned `tailored_answers` table and the separate level, time and style columns.
 - Unfinished courses appear first on Home and can be deleted from the onboarding menu.
-- Typed text is checked by Gemini before it's saved. Off-topic and unclear answers are explained and never saved. If Gemini can't be reached, the text is accepted unchecked, so the syllabus step must also treat it only as information.
+- Typed text is checked by Gemini before it's saved. Off-topic and unclear answers are explained and never saved. If only this quality check fails, the text is accepted, as long as the safety check passed.
+- **Focused subjects (user's decision, 2026-12-16):** the question is whether people who type this would need the same first lessons. Photography and Python pass. History, science, music, languages, money or eating get up to four suggested directions, with an overview of the field where it makes sense, or the learner writes their own. There is no "continue anyway" button. This replaced an earlier rule that broad subjects always pass.
+- **A goal that only repeats the subject** gets a question, with a button to continue without a goal.
+- Test changes to these prompts with `npx tsx --env-file=.env.local quality-test/checks.mts`. It runs the app's own checks on about 100 subjects and goals in Hebrew and English.
 - If the tailored questions can't be written, the learner can retry or answer general questions in free text.
 - A note by every typed answer asks people not to enter personal details, because Google may use free-tier input.
 - **Onboarding models (tested 2026-12-16):** Flash-Lite checks answers and writes the questions. It passed all 12 answer checks after the prompt was improved, and writes relevant questions within seconds, with occasional Hebrew slips. 3.8 Flash never answered, over 25 minutes of retries and four more tries. The user tried photography, Rust and digital marketing and was happy with the questions. Replies with a word that mixes alphabets are rejected and asked again.
@@ -220,6 +223,16 @@ Target: about 6-8 questions, mostly selectable answers with room for free text.
 - Models are set in `src/ai/models.ts`. Only `src/ai/gemini.ts` talks to Gemini. Browser tests use a fake Gemini (`tests/fake-gemini.mts`), so they use no quota.
 
 Self-rated levels are unreliable, so onboarding also asks about concrete experience.
+
+**What Genec may teach (firm product and safety requirement from the user, 2026-12-16):** only constructive subjects that build knowledge or skills and help people grow. Never insults, bullying, harm, crime, deception, sexual content, self-harm or worthless subjects. Serious study of difficult subjects is allowed when the purpose is to understand, prevent, protect or heal.
+
+- The policy is one text, `src/ai/policy.ts`. Every prompt that writes course content must include it.
+- `src/ai/safety.ts` judges the subject, goal and other typed text together, separately from the checks for clarity and focus, and on the server. If it can't run, nothing is saved.
+- Invisible and look-alike characters are cleaned before checking, so the checked text is the saved text.
+- Gemini's own filters are off by default and are turned on for every request. They rated a request for cruel insults as negligible, so they are only a second layer.
+- **Required in the next steps:** before building a syllabus, check the whole set of answers again (older drafts were never checked). Also check requested syllabus changes, and the finished syllabus and lessons before they are shown.
+- Test changes with `npx tsx --env-file=.env.local quality-test/safety.mts`. **Not finished:** of 22 harmful subjects, 21 were refused; "bullying" alone got through and the rule was then changed. The bypass and allowed groups haven't run, because the daily limit was reached. Don't merge `onboarding` before they pass.
+- Flash-Lite's limit is confirmed: 500 free requests a day. Large prompt tests can use it up, which blocks new courses until 10:00 Israel time.
 
 **Staying on topic** (an important user concern):
 

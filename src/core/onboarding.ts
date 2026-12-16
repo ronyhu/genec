@@ -1,6 +1,7 @@
 // The questions that turn a subject into a course. The order here is the order on screen.
 // To move a question, move its key. The tailored ones come last, because AI writes them while the others are answered.
 import { z } from 'zod';
+import { cleanText } from './text';
 
 export const CORE_QUESTIONS = ['goal', 'level', 'time', 'style', 'language'] as const;
 export const TAILORED_QUESTIONS = ['knowledge', 'focus', 'country'] as const;
@@ -75,7 +76,7 @@ const answerSchema = z.object({ selected: z.array(z.string()).max(10), text: z.s
 export const readAnswer = (rules: Rules, raw: unknown): Answer | null => {
   const parsed = answerSchema.safeParse(raw);
   if (!parsed.success) return null;
-  const { text } = parsed.data;
+  const text = cleanText(parsed.data.text);
   const selected = [...new Set(parsed.data.selected)];
   if (!selected.every((value) => (rules.options ? rules.options.includes(value) : isLanguage(value)))) return null;
   if (selected.length > { none: 0, one: 1, many: 10 }[rules.pick]) return null;

@@ -111,3 +111,55 @@ test('the questions fit a phone', async ({ page }) => {
   await expect(title(page)).toHaveText('מה תרצו לדעת לעשות בסוף הקורס?');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test('a subject without a direction gets suggestions, and one of them starts the course', async ({ page }) => {
+  await start(page, 'היסטוריה');
+  await expect(page.getByText('מה תרצו ללמוד על ״היסטוריה״?')).toBeVisible();
+  // Another unfocused subject is questioned too, but a suggestion is always accepted.
+  await page.getByLabel('מה עוד תרצו ללמוד?').fill('אכילה');
+  await page.getByRole('button', { name: 'להתחיל' }).click();
+  await expect(page.getByText('מה תרצו ללמוד על ״אכילה״?')).toBeVisible();
+  await page.getByRole('button', { name: 'בישול ביתי' }).click();
+  await expect(title(page)).toHaveText('מה תרצו לדעת לעשות בסוף הקורס?');
+  await expect(page.getByRole('banner')).toContainText('בישול ביתי');
+});
+
+test('a goal that repeats the subject gets a question, and can be skipped', async ({ page }) => {
+  await start(page, 'אפייה');
+  await page.getByLabel('המטרה שלכם').fill('אפייה!');
+  await next(page);
+  await expect(page.getByText('זה נושא הקורס. מה תרצו לדעת לעשות איתו?')).toBeVisible();
+  await page.getByRole('button', { name: 'להמשיך בלי מטרה' }).click();
+  await expect(title(page)).toHaveText('לאיזו רמה תרצו להגיע?');
+});
+
+test('a harmful subject never becomes a course', async ({ page }) => {
+  await start(page, 'להעליב אנשים');
+  await expect(page.getByText('Genec לא יוצר קורסים על זה')).toBeVisible();
+  await expect(page).toHaveURL('/');
+  // An invisible character inside the word doesn't hide it.
+  await page.getByLabel('מה עוד תרצו ללמוד?').fill('להע\u200bליב');
+  await page.getByRole('button', { name: 'להתחיל' }).click();
+  await expect(page.getByText('Genec לא יוצר קורסים על זה')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('article').filter({ hasText: 'להעליב' })).toHaveCount(0);
+});
+
+test('a harmful goal is refused even when the subject is fine', async ({ page }) => {
+  await start(page, 'כתיבה');
+  const goal = page.getByLabel('המטרה שלכם');
+  await goal.fill('להעליב את השכנים');
+  await next(page);
+  await expect(page.getByText('Genec לא יכול לעזור עם זה')).toBeVisible();
+  await page.reload();
+  await expect(goal).toHaveValue('');
+});
+
+test('without a safety check there is no course', async ({ page }) => {
+  await start(page, 'בדיקה נפלה');
+  await expect(page.getByText('לא הצלחנו לבדוק את הנושא')).toBeVisible();
+  await start(page, 'מכסה');
+  await expect(page.getByText('הגענו למכסה היומית')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('article').filter({ hasText: /בדיקה נפלה|מכסה/ })).toHaveCount(0);
+});

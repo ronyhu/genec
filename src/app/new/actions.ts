@@ -4,20 +4,26 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
-import { checkText, type Verdict } from '@/ai/onboarding';
-import { MAX_SUBJECT, isCore, isTailored, nextQuestion, questionRules, readAnswer } from '@/core/onboarding';
+import { checkSubject, checkText, type SubjectCheck, type TextProblem } from '@/ai/onboarding';
+import { checkSafety, type SafetyResult } from '@/ai/safety';
+import { MAX_SUBJECT, isCore, isTailored, nextQuestion, questionRules, readAnswer, type QuestionKey } from '@/core/onboarding';
+import { cleanText } from '@/core/text';
 import { createDraft, deleteDraft, getDraft, saveAnswer, saveTailored } from '@/db/drafts';
 import { prepareQuestions } from './prepare-questions';
 
 // Each action returns a problem to show, or moves on to the next page.
-export type Problem = Exclude<Verdict, 'relevant'> | 'invalid';
+type Refusal = Exclude<SafetyResult, 'allowed'>;
+export type Problem = TextProblem | Refusal | 'invalid';
+export type SubjectProblem = NonNullable<SubjectCheck> | { problem: Refusal | 'invalid'; suggestions: [] };
 
-export const startCourse = async (input: string): Promise<Problem> => {
-  const subject = String(input).trim();
-  if (!subject || subject.length > MAX_SUBJECT) return 'invalid';
-  const t = await getTranslations('home');
-  const verdict = await checkText({ question: t('title'), text: subject });
-  if (verdict !== 'relevant') return verdict;
+// A subject picked from our own suggestions isn't asked to be narrower again, but it's still checked for safety:
+// the browser sends it, and anything from the browser can be changed on the way.
+export const startCourse = async (input: string, suggested = false): Promise<SubjectProblem> => {
+  const subject = cleanText(String(input));
+  if (!subject || subject.length > MAX_SUBJECT) return { problem: 'invalid', suggestions: [] };
+  const [safety, result] = await Promise.all([checkSafety({ subject }), checkSubject(subject)]);
+  if (safety !== 'allowed') return { problem: safety, suggestions: [] };
+  if (result && !(suggested === true && result.problem === 'unfocused')) return result;
   redirect(`/new/${await createDraft(subject)}/goal`);
 };
 
@@ -31,8 +37,17 @@ export const answerQuestion = async (courseId: string, key: string, input: unkno
   if (rules.text === 'free' && answer.text && answer.text !== draft.answers[key]?.text) {
     const t = await getTranslations('onboarding.questions');
     const question = isCore(key) ? t(`${key}.title`) : draft.tailored[key]!.question;
-    const verdict = await checkText({ subject: draft.subject, question, text: answer.text });
-    if (verdict !== 'relevant') return verdict;
+    const others = (Object.keys(draft.answers) as QuestionKey[]).filter((name) => name !== key && name !== 'goal' && questionRules(name, draft)?.text === 'free');
+    const [safety, problem] = await Promise.all([
+      checkSafety({
+        subject: draft.subject,
+        goal: key === 'goal' ? answer.text : draft.answers.goal?.text,
+        details: [...others.map((name) => draft.answers[name]!.text), key === 'goal' ? '' : answer.text].filter(Boolean),
+      }),
+      checkText({ subject: draft.subject, question, text: answer.text, isGoal: key === 'goal' }),
+    ]);
+    if (safety !== 'allowed') return safety;
+    if (problem) return problem;
   }
   await saveAnswer(draft, key, answer);
 

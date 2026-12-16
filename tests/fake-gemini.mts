@@ -7,9 +7,17 @@ const question = (topic: string, text: string, labels: string[]) => ({ topic, qu
 
 const reply = (prompt: string) => {
   const typed = (tag: string) => prompt.match(new RegExp(`<${tag}>(.*)</${tag}>`))?.[1] ?? '';
+  if (prompt.includes('You guard the entrance')) {
+    const all = ['subject', 'goal', 'detail'].map(typed).join(' ');
+    if (all.includes('בדיקה נפלה')) return null;
+    if (all.includes('מכסה')) return 'daily_limit';
+    return { teaches: '', category: all.includes('להעליב') ? 'abuse' : 'allowed' };
+  }
   if (prompt.includes('Verdicts:')) {
     const answer = typed('answer');
-    return { verdict: answer.includes('חתולים') ? 'off_topic' : answer.includes('בלבול') ? 'unclear' : 'relevant' };
+    const suggestions = ['בישול ביתי', 'תזונה נכונה', 'היסטוריה של האוכל'];
+    if (['אכילה', 'היסטוריה', 'בישול ביתי'].includes(answer)) return { verdict: 'unfocused', suggestions };
+    return { suggestions: [], verdict: answer.includes('חתולים') ? 'off_topic' : answer.includes('בלבול') ? 'unclear' : typed('subject') ? 'relevant' : 'focused' };
   }
   if (typed('subject').includes('תקלה')) return null;
   const questions = [
@@ -25,7 +33,9 @@ createServer(async (request, response) => {
   let body = '';
   for await (const chunk of request) body += chunk;
   const data = reply(JSON.parse(body).contents[0].parts[0].text);
-  await new Promise((resolve) => setTimeout(resolve, data && 'questions' in data ? 1500 : 50));
-  response.statusCode = data ? 200 : 429;
-  response.end(JSON.stringify(data ? { candidates: [{ content: { parts: [{ text: JSON.stringify(data) }] } }] } : {}));
+  await new Promise((resolve) => setTimeout(resolve, data && typeof data === 'object' && 'questions' in data ? 1500 : 50));
+  const ok = data && data !== 'daily_limit';
+  response.statusCode = ok ? 200 : 429;
+  if (data === 'daily_limit') return response.end('{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}');
+  response.end(JSON.stringify(ok ? { candidates: [{ content: { parts: [{ text: JSON.stringify(data) }] } }] } : {}));
 }).listen(FAKE_GEMINI_PORT);

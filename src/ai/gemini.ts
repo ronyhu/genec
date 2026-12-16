@@ -6,16 +6,28 @@ const url = () => process.env.GEMINI_URL ?? 'https://generativelanguage.googleap
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-type Reply = { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+type Reply = { promptFeedback?: { blockReason?: string }; candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+
+// Gemini's own filters are off by default, so every request turns them on. They are a second layer, next to checkSafety.
+const safetySettings = ['HARASSMENT', 'HATE_SPEECH', 'SEXUALLY_EXPLICIT', 'DANGEROUS_CONTENT']
+  .map((name) => ({ category: `HARM_CATEGORY_${name}`, threshold: 'BLOCK_MEDIUM_AND_ABOVE' }));
+const BLOCKED = ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII'];
+
+// Gemini refused the content itself. Asking again would be wrong, unlike when it's only busy.
+export class GeminiBlocked extends Error {}
+
+// The free daily limit is used up. It resets at midnight Pacific time.
+export class GeminiDailyLimit extends Error {}
 
 // Sends a prompt and returns an answer in the given shape.
 // Gemini is often overloaded for a few seconds, so it tries again, up to `tries` times.
-export const askGemini = async <Shape extends z.ZodType>({ model, prompt, shape, tries, timeout }: {
+export const askGemini = async <Shape extends z.ZodType>({ model, prompt, shape, tries, timeout, temperature }: {
   model: string;
   prompt: string;
   shape: Shape;
   tries: number;
   timeout: number; // milliseconds for each try
+  temperature?: number; // 0 gives the most consistent answers
 }): Promise<z.infer<Shape>> => {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) throw new Error('GEMINI_API_KEY is missing in .env.local.');
@@ -25,19 +37,23 @@ export const askGemini = async <Shape extends z.ZodType>({ model, prompt, shape,
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
+          safetySettings,
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json', responseJsonSchema: z.toJSONSchema(shape) },
+          generationConfig: { temperature, responseMimeType: 'application/json', responseJsonSchema: z.toJSONSchema(shape) },
         }),
         signal: AbortSignal.timeout(timeout),
       });
+      if (response.status === 429 && (await response.text()).includes('PerDay')) throw new GeminiDailyLimit(`The daily limit of ${model} is used up`);
       if (!response.ok) throw new Error(`Gemini answered ${response.status}`, { cause: response.status });
       const reply: Reply = await response.json();
+      const reason = reply.promptFeedback?.blockReason ?? reply.candidates?.[0]?.finishReason;
+      if (reply.promptFeedback?.blockReason || (reason && BLOCKED.includes(reason))) throw new GeminiBlocked(`Gemini blocked the content: ${reason}`);
       const text = (reply.candidates?.[0]?.content?.parts ?? []).filter((part) => !part.thought).map((part) => part.text ?? '').join('');
       return shape.parse(JSON.parse(text));
     } catch (error) {
       // 4xx means the request itself is refused, for example at the daily limit. Trying again won't help.
       const status = error instanceof Error && typeof error.cause === 'number' ? error.cause : null;
-      if (attempt >= tries || (status && status < 500)) throw error;
+      if (error instanceof GeminiBlocked || error instanceof GeminiDailyLimit || attempt >= tries || (status && status < 500)) throw error;
       await sleep(1500 * attempt);
     }
   }

@@ -34,12 +34,11 @@ export const QuestionForm = ({ question, answer, subject, back, save }: {
     setProblem(null);
     setText(value);
   };
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
+  const submit = (answerText: string) => {
     if (!complete || saving) return;
     startSaving(async () => {
       try {
-        const result = await save({ selected, text: typedText });
+        const result = await save({ selected, text: answerText });
         if (result) setProblem(result); // nothing comes back when we move to the next page
       } catch {
         setProblem('failed');
@@ -49,7 +48,13 @@ export const QuestionForm = ({ question, answer, subject, back, save }: {
 
   const otherLanguage = otherLanguages?.some(({ value }) => value === selected[0]) ? selected[0] : '';
   return (
-    <form onSubmit={submit} className="flex flex-1 flex-col">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit(typedText);
+      }}
+      className="flex flex-1 flex-col"
+    >
       <div className="flex w-full max-w-200 flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {options.length > 0 && (
           <div role={pick === 'one' ? 'radiogroup' : 'group'} aria-label={question.title} className="grid gap-3 sm:grid-cols-2">
@@ -98,6 +103,9 @@ export const QuestionForm = ({ question, answer, subject, back, save }: {
             <div className="flex flex-col gap-1 rounded-xl border border-accent-ink bg-panel p-4">
               <p className="font-semibold">{t(`problems.${problem}.title`, { subject })}</p>
               <p className="text-[15px] leading-relaxed text-pretty text-muted">{t(`problems.${problem}.text`)}</p>
+              {problem === 'repeat' && (
+                <button type="button" disabled={saving} onClick={() => submit('')} className="min-h-11 self-start text-[15px] font-semibold text-accent-ink underline underline-offset-4">{t('withoutGoal')}</button>
+              )}
             </div>
           )}
         </div>
