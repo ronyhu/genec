@@ -50,7 +50,7 @@ Before implementing anything, explore a few visual directions and choose one tog
 - **Path motif (changed 2026-12-16):** many fine lines with one highlighted in coral replace the single thick path, which looked childish. Empty states show faint outlines of what will fill the space. The user likes both.
 - **Home layout (changed 2026-12-16):** uses the full width instead of a centered column. The title and fine lines are at the top, the subject box is at the bottom of the window, and an empty home shows card outlines with "You don't have any courses yet." between them.
 - **Course page (built and approved 2026-12-16):** modules along a path line, collapsible (user's choice). The module with a readable lesson starts open. Shows each module's reason, lesson status and the optional final project. Uses the regular menu, not the course outline. Not built yet because they need real data: progress, goal, syllabus suggestions, the daily limit message.
-- **Home with courses (built and approved 2026-12-16):** equal cards with a path drawing unique to each course, a shorter header, and a one-line subject box without suggestions that stays in view. No progress is shown until it can be saved. A card opens the course page.
+- **Home with courses (built and approved 2026-12-16):** equal cards with a path drawing unique to each course, a shorter header, and a one-line subject box without suggestions that stays in view. The coral part of the drawing shows the share of finished lessons. A card opens the course page.
 - **Lesson screen (built and approved 2026-12-16):** the course outline replaces the main menu at the side. The text column is at most 704 px wide, with a list of the lesson's parts beside it on wide screens. Order: lesson, practice, sources, next lesson. Content follows the course language's direction, whatever the interface language. Not built yet: videos, quick feedback, progress, saved answers.
 - **Settings (changed 2026-12-16):** a small popover opened from the side menu, not a page. It holds language and theme, so the separate theme switch at the top of pages was removed.
 - Keep the current color combination, but colors must stay easy to customize. Screens use named color roles instead of fixed values, so the palette changes in one place.
@@ -104,7 +104,7 @@ Build order (approved 2026-12-16):
 
 1. **Built, being refined:** project setup, colors, fonts, languages, light and dark mode, empty home, settings. Visual identity and layout must be settled before step 2 (user's decision)
 2. Home and lesson screens, using the lessons already generated as sample content. Lesson screen: merged. Course cards: merged. Course page: merged. Step 2 is done
-3. Database: courses, lessons and progress. PostgreSQL in Docker. Branch `database` (tables, samples, app reads from them): built, waiting for review. Next: branch `progress`
+3. Database: courses, lessons and progress. PostgreSQL in Docker. Branch `database`: merged. Branch `progress` (saved answers, finished lessons, real progress): built, waiting for review. Then step 4
 4. Creating a course: onboarding, summary and syllabus review
 5. Real generation with the background worker
 
@@ -350,7 +350,7 @@ The user chooses a mode for each course. **In both modes, the full syllabus is v
 - JSONB for lesson blocks, exercise content and answers, because they differ by type. Zod checks them when read.
 - No login yet: `src/db/current-user.ts` always returns one local user. Language and theme are saved on that user, no longer in cookies.
 - `npm run db:seed` adds the sample courses (`src/db/samples/`). Browser tests use their own `genec_test` database and a production build on port 3100.
-- **Decided for the `progress` branch:** a "Finish lesson" button completes a lesson; the last answers are shown when returning to a lesson, and every attempt is saved.
+- **Progress (built 2026-12-16, not yet reviewed by the user):** a "Finish lesson" button completes a lesson, and it can be undone. The last answers are shown when returning to a lesson, and every attempt is saved. Opening a lesson marks it as started. The app suggests the unfinished lesson opened last, otherwise the first unfinished one. Each exercise type has its own answer check in `core/lessons/exercises.ts`, and the server checks answers again before saving.
 - Course content is separate from personal activity. Attempts, progress and submissions record their own user, so courses could be shared later.
 - Future features add tables, such as `evaluations` for grading, instead of changing existing ones.
 - Progress counts are calculated, not stored.

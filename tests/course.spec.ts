@@ -17,7 +17,7 @@ test('the module you can read in starts open, and others open with a click', asy
 test('you can go from the course to a lesson and back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(COURSE);
-  await page.getByRole('link', { name: /^לקרוא:/ }).click();
+  await page.getByRole('link', { name: /^(לקרוא|להמשיך):/ }).click();
   await expect(page).toHaveURL(lessonPath('python', '3-1'));
   await page.getByRole('link', { name: 'פייתון למתחילים: מצעדים ראשונים ועד ניתוח נתונים' }).click();
   await expect(page).toHaveURL(COURSE);

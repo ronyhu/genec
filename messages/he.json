@@ -2,6 +2,7 @@
   "app": { "name": "Genec" },
   "nav": { "label": "ניווט", "courses": "קורסים" },
   "home": {
+    "continueLesson": "להמשיך בשיעור",
     "title": "מה תרצו ללמוד?",
     "description": "כל נושא מתאים: מקצועי, מעשי או סתם מסקרן. נשאל כמה שאלות קצרות ונבנה לכם קורס.",
     "empty": "עדיין אין לכם קורסים.",
@@ -19,12 +20,21 @@
     "ideas": { "python": "פייתון", "architecture": "מבוא לאדריכלות", "stocks": "שוק ההון", "photography": "צילום" }
   },
   "course": {
+    "continue": "להמשיך: <title>_</title>",
+    "progress": "{completed, plural, =0 {עוד לא סיימתם שיעורים} one {סיימתם שיעור אחד מתוך {total}} other {סיימתם # שיעורים מתוך {total}}}",
+    "caughtUp": "סיימתם את כל מה שכתוב עד עכשיו",
+    "finished": "סיימתם את הקורס!",
     "read": "לקרוא: <title>_</title>",
     "readyCount": "{ready, plural, =0 {עוד לא נכתב} one {מוכן שיעור אחד מתוך {total}} other {מוכנים # שיעורים מתוך {total}}}",
     "project": "פרויקט מסכם",
     "projectOptional": "רשות, מומלץ מאוד"
   },
   "lesson": {
+    "completed": "הושלם",
+    "finish": "לסיים את השיעור",
+    "finished": "השיעור הושלם",
+    "unfinish": "לסמן כלא הושלם",
+    "notSaved": "לא הצלחנו לשמור את התשובה. לחצו עליה שוב.",
     "outline": "תוכן הקורס",
     "position": "שיעור {number} מתוך {total}",
     "planned": "עוד לא נכתב",
