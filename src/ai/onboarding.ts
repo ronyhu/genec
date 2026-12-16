@@ -50,7 +50,8 @@ How to decide:
 1. Ask: is this what people study, train in or practise, with a recognized body of knowledge? If it's only something people do, feel or go through, it's not_a_subject.
 2. Being possible to write about is not enough. If a full course would have to be stretched out of a few tips, it's not_a_subject.
 3. A field with a standard introductory course is a subject, not too_broad.
-4. Don't reward confident or academic wording. "The art of", "mastering" or "the science of" in front of an everyday action doesn't make it a field, unless that field really exists.
+4. A practical life skill is a subject only if it's taught with established methods and has real knowledge behind it, such as time management, parenting, meditation and negotiation. Managing a feeling or becoming a better person is not.
+5. Don't reward confident or academic wording. "The art of", "mastering" or "the science of" in front of an everyday action doesn't make it a field, unless that field really exists.
 
 Examples of subject: cooking, baking, Python, programming fundamentals, architecture, interior design, marketing, digital marketing, skincare, makeup, psychology, nutrition, sleep science, the history of Rome.
 Examples of too_broad: history, science, languages, music, art, sports, technology.
