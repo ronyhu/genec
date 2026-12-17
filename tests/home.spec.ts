@@ -29,3 +29,9 @@ test('the subject box stays in view while the cards scroll', async ({ page }) =>
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(box).toBeInViewport({ ratio: 1 });
 });
+
+test('the home page does not load the goals of the courses', async ({ request }) => {
+  const html = await (await request.get('/')).text(); // includes the data behind the page
+  expect(html).toContain('פייתון למתחילים');
+  expect(html).not.toContain('לכתוב תוכנה קטנה שמנתחת נתונים');
+});

@@ -50,7 +50,7 @@ const card = (page: Page, subject: string) => page.locator('article').filter({ h
 const undo = (page: Page) => page.getByRole('button', { name: 'לבטל שינוי אחרון' });
 
 test('a syllabus is built in the background, shaped and approved', async ({ page }) => {
-  await build(page, 'קרמיקה');
+  await build(page, 'קרמיקה', 'להכין ספל במתנה');
   await expect(lessons(page)).toHaveText(['שיעור א', 'שיעור ב', 'שיעור ג', 'שיעור ד']);
   await expect(undo(page)).toBeDisabled();
 
@@ -74,6 +74,7 @@ test('a syllabus is built in the background, shaped and approved', async ({ page
   await page.getByRole('button', { name: 'לאשר וליצור את הקורס' }).click();
   await expect(page).toHaveURL(/\/courses\//);
   await expect(title(page)).toHaveText('קורס קרמיקה');
+  await expect(page.getByText('להכין ספל במתנה', { exact: true })).toBeVisible(); // the goal from onboarding
   await expect(page.getByText('השיעורים עוד לא נכתבו')).toBeVisible();
   await expect(page.getByRole('main')).toContainText('זיגוג');
   await expect(page.getByRole('main')).not.toContainText('שיעור ד');
