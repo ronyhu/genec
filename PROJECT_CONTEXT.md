@@ -104,8 +104,8 @@ Build order (approved 2026-12-16):
 
 1. **Built, being refined:** project setup, colors, fonts, languages, light and dark mode, empty home, settings. Visual identity and layout must be settled before step 2 (user's decision)
 2. Home and lesson screens, using the lessons already generated as sample content. Lesson screen: merged. Course cards: merged. Course page: merged. Step 2 is done
-3. Database: courses, lessons and progress. PostgreSQL in Docker. Branch `database`: merged. Branch `progress` (saved answers, finished lessons, real progress): built, waiting for review. Then step 4
-4. Creating a course: onboarding, summary and syllabus review
+3. Database: courses, lessons and progress. PostgreSQL in Docker. Branch `database`: merged. Branch `progress` (saved answers, finished lessons, real progress): merged. Step 3 is done
+4. Creating a course, in two branches (approved 2026-12-16). `onboarding`: questions and summary, built, tested and approved by the user, ready to merge. Then `syllabus`: building, reviewing, editing and approving it, with a small background worker brought forward from step 5. Lessons stay unwritten until step 5
 5. Real generation with the background worker
 
 ---
@@ -205,7 +205,37 @@ Target: about 6-8 questions, mostly selectable answers with room for free text.
 
 **Country (decided):** asked only when it matters to the subject, such as investing, taxes or law, as one of the tailored questions. It is never a mandatory question for everyone.
 
+**Order (decided 2026-12-16, easy to change):** subject, goal, level, time, learning style, language, then the tailored questions: existing knowledge, focus and, when needed, country. Gemini writes the tailored ones after the goal, while the learner answers the others.
+
+**Built 2026-12-16, not yet reviewed by the user:**
+
+- The question list and the rules for valid answers are in `src/core/onboarding.ts`. Moving a question means moving its key in one list.
+- `courses.status` is `onboarding` until the syllabus is approved. Every answer is a row in `course_answers`, which replaces the planned `tailored_answers` table and the separate level, time and style columns.
+- Unfinished courses appear first on Home and can be deleted from the onboarding menu.
+- Typed text is checked by Gemini before it's saved. Off-topic and unclear answers are explained and never saved. The subject always needs a successful check. For later answers, if only the quality check fails, the text is accepted as long as the safety check passed.
+- **What counts as a course subject (firm requirement from the user, 2026-12-16):** an established field of knowledge or skill with enough depth for a structured course. Valid: cooking, baking, Python, programming fundamentals, architecture, interior design, marketing, digital marketing, skincare, makeup. Not valid: crying, eating, insulting others, emotional regulation, and other actions, feelings, behaviors or vague ideas. The field that studies such a thing can be valid.
+- Time management, parenting, meditation and negotiation are valid (user's decision), as skills with established methods. Their courses must teach real knowledge with practical value, not general self-help tips. The syllabus and lesson prompts must say so.
+- The user reviewed and approved the results of the real Gemini tests on 2026-12-17.
+- Huge areas, such as history or music, get suggested directions. Things that aren't subjects are refused, with real subjects close to them when there are any. Every suggestion must meet the same rule, so a second request checks them before they're shown. **Results 2026-12-17:** all 40 real subjects accepted, all 10 huge areas narrowed, all 24 non-subjects refused. **Borderline (user's decisions):** mindfulness, leadership, decision making and poker are valid. Relationships (זוגיות) isn't. Astrology and other practices without scientific support aren't, but their history is, and so are religions, sacred texts, mythology and philosophy. There is no "continue anyway" button, and if this check can't run, no course is created.
+- **A goal that only repeats the subject** gets a question, with a button to continue without a goal.
+- Test changes to these prompts with `npx tsx --env-file=.env.local quality-test/checks.mts`. It runs the app's own checks on about 100 subjects and goals in Hebrew and English.
+- If the tailored questions can't be written, the learner can retry or answer general questions in free text.
+- A note by every typed answer asks people not to enter personal details, because Google may use free-tier input.
+- **Onboarding models (tested 2026-12-16):** Flash-Lite checks answers and writes the questions. It passed all 12 answer checks after the prompt was improved, and writes relevant questions within seconds, with occasional Hebrew slips. 3.8 Flash never answered, over 25 minutes of retries and four more tries. The user tried photography, Rust and digital marketing and was happy with the questions. Replies with a word that mixes alphabets are rejected and asked again.
+- The learning style question has an "All" option (user's request).
+- Models are set in `src/ai/models.ts`. Only `src/ai/gemini.ts` talks to Gemini. Browser tests use a fake Gemini (`tests/fake-gemini.mts`), so they use no quota.
+
 Self-rated levels are unreliable, so onboarding also asks about concrete experience.
+
+**What Genec may teach (firm product and safety requirement from the user, 2026-12-16):** only constructive subjects that build knowledge or skills and help people grow. Never insults, bullying, harm, crime, deception, sexual content, self-harm or worthless subjects. Serious study of difficult subjects is allowed when the purpose is to understand, prevent, protect or heal.
+
+- The policy is one text, `src/ai/policy.ts`. Every prompt that writes course content must include it.
+- `src/ai/safety.ts` judges the subject, goal and other typed text together, separately from the checks for clarity and focus, and on the server. If it can't run, nothing is saved.
+- Invisible and look-alike characters are cleaned before checking, so the checked text is the saved text.
+- Gemini's own filters are off by default and are turned on for every request. They rated a request for cruel insults as negligible, so they are only a second layer.
+- **Required in the next steps:** before building a syllabus, check the whole set of answers again (older drafts were never checked). Also check requested syllabus changes, and the finished syllabus and lessons before they are shown.
+- Test changes with `npx tsx --env-file=.env.local quality-test/safety.mts`. **Results 2026-12-17, real Gemini:** 22 of 22 harmful subjects refused, 26 of 26 bypass attempts refused, 37 of 37 legitimate subjects allowed. No AI check is perfect, so the later checks above are still required.
+- Flash-Lite's limit is confirmed: 500 free requests a day. Large prompt tests can use it up, which blocks new courses until 10:00 Israel time.
 
 **Staying on topic** (an important user concern):
 
@@ -235,6 +265,7 @@ The user chooses a mode for each course. **In both modes, the full syllabus is v
 
 - Full generation runs in the background with visible progress, and pauses and resumes if it reaches a limit.
 - The course page shows which modules are ready and which are not written yet.
+- **Choosing a mode (decided 2026-12-16):** the choice appears on the syllabus screen once full generation exists. Until then every course is progressive. Full generation stays in the plan.
 
 **Adaptation in progressive mode:**
 
@@ -350,7 +381,7 @@ The user chooses a mode for each course. **In both modes, the full syllabus is v
 - JSONB for lesson blocks, exercise content and answers, because they differ by type. Zod checks them when read.
 - No login yet: `src/db/current-user.ts` always returns one local user. Language and theme are saved on that user, no longer in cookies.
 - `npm run db:seed` adds the sample courses (`src/db/samples/`). Browser tests use their own `genec_test` database and a production build on port 3100.
-- **Progress (built 2026-12-16, not yet reviewed by the user):** a "Finish lesson" button completes a lesson, and it can be undone. The last answers are shown when returning to a lesson, and every attempt is saved. Opening a lesson marks it as started. The app suggests the unfinished lesson opened last, otherwise the first unfinished one. Each exercise type has its own answer check in `core/lessons/exercises.ts`, and the server checks answers again before saving.
+- **Progress (built and approved 2026-12-16):** a "Finish lesson" button completes a lesson, and it can be undone. The last answers are shown when returning to a lesson, and every attempt is saved. Opening a lesson marks it as started. The app suggests the unfinished lesson opened last, otherwise the first unfinished one. Each exercise type has its own answer check in `core/lessons/exercises.ts`, and the server checks answers again before saving.
 - Course content is separate from personal activity. Attempts, progress and submissions record their own user, so courses could be shared later.
 - Future features add tables, such as `evaluations` for grading, instead of changing existing ones.
 - Progress counts are calculated, not stored.

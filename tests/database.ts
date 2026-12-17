@@ -5,3 +5,4 @@ export const TEST_DATABASE_URL = 'postgres://genec:genec@localhost:5433/genec_te
 
 export const coursePath = (course: string) => `/courses/${sampleId(course)}`;
 export const lessonPath = (course: string, lesson: string) => `${coursePath(course)}/lessons/${sampleId(`${course}/${lesson}`)}`;
+export const FAKE_GEMINI_PORT = 3101;

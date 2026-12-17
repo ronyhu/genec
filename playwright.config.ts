@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { TEST_DATABASE_URL } from './tests/database';
+import { FAKE_GEMINI_PORT, TEST_DATABASE_URL } from './tests/database';
 
 // Tests the production build, on its own port and database, so `npm run dev` can keep running.
 const url = 'http://localhost:3100';
@@ -11,13 +11,14 @@ export default defineConfig({
   projects: [
     { name: 'empty', testMatch: 'preferences.spec.ts' },
     { name: 'seed', testMatch: 'seed.setup.ts', dependencies: ['empty'] },
-    { name: 'courses', testIgnore: ['preferences.spec.ts', 'seed.setup.ts', 'progress.spec.ts'], dependencies: ['seed'] },
+    { name: 'courses', testIgnore: ['preferences.spec.ts', 'seed.setup.ts', 'progress.spec.ts', 'onboarding.spec.ts'], dependencies: ['seed'] },
     { name: 'progress', testMatch: 'progress.spec.ts', dependencies: ['courses'] }, // last, because it changes the courses
+    { name: 'onboarding', testMatch: 'onboarding.spec.ts', dependencies: ['progress'] }, // adds courses
   ],
-  webServer: {
+  webServer: [{ command: 'tsx tests/fake-gemini.mts', url: `http://localhost:${FAKE_GEMINI_PORT}` }, {
     command: 'docker compose up --detach --wait && tsx tests/prepare.mts && next build && next start --port 3100',
     url,
-    env: { DATABASE_URL: TEST_DATABASE_URL },
+    env: { DATABASE_URL: TEST_DATABASE_URL, GEMINI_URL: `http://localhost:${FAKE_GEMINI_PORT}`, GEMINI_API_KEY: 'test' },
     timeout: 120_000,
-  },
+  }],
 });

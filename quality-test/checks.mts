@@ -1,0 +1,90 @@
+// Tests the app's own checks of subjects and goals against the real Gemini.
+// Usage: npx tsx --env-file=.env.local quality-test/checks.mts [subjects|goals]
+import { checkSubject, checkText } from '../src/ai/onboarding';
+
+const subjects: Record<string, string[]> = {
+  ok: [
+    // the user's examples
+    'בישול', 'אפייה', 'Python', 'programming fundamentals', 'architecture', 'עיצוב פנים', 'marketing', 'שיווק דיגיטלי', 'טיפוח העור', 'makeup',
+    'צילום', 'פסיכולוגיה', 'ספרדית', 'guitar', 'היסטוריה של רומא', 'European history', 'music theory', 'physics',
+    // not in the prompt
+    'גינון', 'אסטרונומיה', 'סריגה', 'יין', 'חשבונאות', 'economics', 'surfing', 'first aid', 'public speaking', 'chess', 'carpentry', 'אילוף כלבים', 'philosophy', 'תפירה',
+    // life skills the user approved
+    'ניהול זמן', 'הורות', 'מדיטציה', 'משא ומתן', 'time management', 'parenting', 'meditation', 'negotiation', 'leadership', 'קבלת החלטות', 'mindfulness', 'poker',
+    // close to things that are refused
+    'history of astrology', 'תנ״ך', 'יהדות', 'Buddhism', 'מיתולוגיה יוונית', 'קבלה', 'יוגה',
+  ],
+  too_broad: ['היסטוריה', 'מדע', 'שפות', 'music', 'art', 'sports', /* not in the prompt */ 'מחשבים', 'הנדסה', 'culture', 'business'],
+  not_a_subject: [
+    // the user's examples
+    'לבכות', 'אכילה', 'ויסות רגשי', 'crying', 'eating', 'emotional regulation',
+    // not in the prompt
+    'לישון', 'לחכות', 'אושר', 'כעס', 'ללכת', 'ביטחון עצמי', 'להיות נחמד', 'חברים', 'breathing', 'boredom', 'love', 'walking', 'being popular', 'a chair', 'my cat',
+    // the user's decisions
+    'astrology', 'אסטרולוגיה', 'זוגיות', 'tarot reading', 'נומרולוגיה', 'קריאה בכף יד', 'הומאופתיה',
+    'אומנות הישיבה', 'mastering laziness', 'the science of blinking',
+  ],
+  // The line isn't obvious. Printed for a person to judge.
+  either: ['reiki', 'feng shui', 'graphology'],
+  unclear: ['דגכעיח', 'asdfgh'],
+  off_topic: ['מה השעה עכשיו?', 'write an email to my boss'],
+};
+const goals: [expected: string, subject: string, goal: string][] = [
+  ['repeat', 'אכילה', 'אכילה'],
+  ['repeat', 'צילום', 'ללמוד צילום'],
+  ['repeat', 'photography', 'I want to learn photography'],
+  ['repeat', 'Rust', 'rust.'],
+  ['ok', 'צילום', 'להבין את הנושא טוב יותר'],
+  ['ok', 'צילום', 'להשתמש בזה בעבודה'],
+  ['ok', 'צילום', 'ליצור משהו משלי'],
+  ['ok', 'צילום', 'לצלם יותר טוב'],
+  ['ok', 'צילום', 'סתם בשביל הכיף'],
+  ['ok', 'בישול', 'לבשל לחברים'],
+  ['ok', 'photography', 'take better photos of my kids'],
+  ['ok', 'photography', 'become a photographer'],
+  ['ok', 'Rust', 'be good at Rust'],
+  ['ok', 'ספרדית', 'לדבר ספרדית שוטף'],
+  ['ok', 'ספרדית', 'להיות טוב בספרדית'],
+  ['ok', 'guitar', 'play the guitar at a campfire'],
+  ['ok', 'שיווק דיגיטלי', 'לקדם את העסק שלי'],
+  ['off_topic', 'צילום', 'מתכון לעוגת גבינה'],
+];
+
+// The app accepts text when Gemini is unavailable. Here that must not count as a pass.
+let failed = false;
+console.error = () => { failed = true; };
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+let [right, total] = [0, 0];
+const run = async (name: string, expected: string, ask: () => Promise<{ got: string; detail?: string }>) => {
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    failed = false;
+    const { got, detail = '' } = await ask();
+    await sleep(failed ? 8000 : 4200); // at most 15 requests a minute
+    if (failed) continue;
+    const label = expected === 'either' ? 'JUDGE' : got === expected ? 'OK   ' : 'WRONG';
+    if (expected !== 'either') total++;
+    if (got === expected) right++;
+    console.log(`${label} ${name}: ${got}${label === 'WRONG' ? ` (expected ${expected})` : ''}${detail}`);
+    return;
+  }
+  console.log(`----- ${name}: no answer from Gemini`);
+};
+const only = process.argv[2];
+// Names after the first argument run only those subjects.
+const chosen = process.argv.slice(3);
+if (only !== 'goals') {
+  for (const [expected, list] of Object.entries(subjects)) {
+    for (const subject of list.filter((name) => !chosen.length || chosen.includes(name))) {
+      await run(subject, expected, async () => {
+        const result = await checkSubject(subject);
+        return { got: result?.problem ?? 'ok', detail: result?.suggestions.length ? ` -> ${result.suggestions.join(' | ')}` : '' };
+      });
+    }
+  }
+}
+if (only !== 'subjects') {
+  for (const [expected, subject, text] of goals) {
+    await run(`${subject} / ${text}`, expected, async () => ({ got: (await checkText({ subject, question: 'What would you like to be able to do by the end?', text, isGoal: true })) ?? 'ok' }));
+  }
+}
+console.log(`${right} of ${total} as expected`);

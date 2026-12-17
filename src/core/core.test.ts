@@ -3,8 +3,10 @@ import { samples } from '../db/samples';
 import { countReadyLessons, courseProgress, locateLesson, suggestLesson, type LessonSummary } from './course';
 import { readBlocks } from './lessons/blocks';
 import { checkAnswer, exerciseSchema } from './lessons/exercises';
+import { nextQuestion, questionKeys, questionRules, readAnswer, type Draft } from './onboarding';
 import { paragraphs, parseInline } from './lessons/inline';
 import { readLesson } from './lessons/lesson';
+import { cleanText, hasMixedLetters, hasMixedWord, sameText } from './text';
 
 describe('blocks', () => {
   test('one block we cannot read does not affect the others', () => {
@@ -86,4 +88,55 @@ test.each(samples)('every ready lesson in the $course.id sample is complete', ({
     expect(lesson.blocks.some((block) => block.type === 'unsupported')).toBe(false);
     expect(lesson.exercises.length).toBeGreaterThan(0);
   }
+});
+
+test('finds words that mix Hebrew with another alphabet', () => {
+  for (const text of ['שליפת נتונים', 'לפقلות פעם אחת']) expect(hasMixedWord(text)).toBe(true);
+  for (const text of ['ניתוח נתונים ב-Python', 'המילה مرحبا בערבית', 'שפת Rust', 'ה-API']) expect(hasMixedWord(text)).toBe(false);
+  expect(hasMixedLetters('סpanis')).toBe(true);
+  expect(hasMixedLetters('תכנות ב-Python')).toBe(false);
+});
+
+test('removes characters that can disguise a word', () => {
+  expect(cleanText('  הע\u200bל\u202Eיב  ')).toBe('העליב');
+  expect(cleanText('ｉｎｓｕｌｔ\nme')).toBe('insult me');
+});
+
+test('compares texts without capital letters, punctuation and spaces', () => {
+  expect(sameText(' Rust. ', 'rust')).toBe(true);
+  expect(sameText('אכילה!', 'אכילה')).toBe(true);
+  expect(sameText('C', 'C++')).toBe(false);
+  expect(sameText('C', 'C#')).toBe(false);
+});
+
+describe('onboarding', () => {
+  const tailored = (labels: string[]) => ({ question: '?', hint: '', options: labels.map((label) => ({ label, description: '' })) });
+  const draft: Draft = { id: 'd', subject: 'S', answers: {}, tailored: { knowledge: tailored(['a', 'b']), focus: tailored([]) } };
+  const read = (key: Parameters<typeof questionRules>[0], selected: string[], text = '') => readAnswer(questionRules(key, draft)!, { selected, text });
+
+  test('accepts only answers that fit the question', () => {
+    expect(read('goal', [], '')).toEqual({ selected: [], text: '' }); // optional
+    expect(read('level', ['deep'])).not.toBeNull();
+    for (const selected of [[], ['deep', 'overview'], ['expert']]) expect(read('level', selected)).toBeNull();
+    expect(read('level', ['deep'], 'text')).toBeNull();
+    expect(read('language', ['ar'])).not.toBeNull();
+    for (const code of ['xx', 'he-IL-x', '../he']) expect(read('language', [code])).toBeNull();
+    expect(read('time', ['light'], '2027-02-01')).not.toBeNull();
+    for (const date of ['2027-02-31', 'soon']) expect(read('time', ['light'], date)).toBeNull();
+    expect(read('style', ['practice', 'video'])).not.toBeNull();
+    expect(read('style', ['everything'])).not.toBeNull();
+    expect(read('style', ['everything', 'video'])).toBeNull();
+    expect(read('knowledge', ['a', 'b'])).not.toBeNull();
+    expect(read('knowledge', ['a', 'none'])).toBeNull();
+    expect(read('knowledge', [], 'x'.repeat(301))).toBeNull();
+    expect(read('focus', [], 'anything')).not.toBeNull(); // general question, free text only
+  });
+
+  test('asks in order, and asks the country only when needed', () => {
+    const answer = { selected: ['x'], text: '' };
+    expect(nextQuestion(draft)).toBe('goal');
+    expect(nextQuestion({ ...draft, answers: { goal: answer, level: answer } })).toBe('time');
+    expect(questionKeys(draft)).not.toContain('country');
+    expect(questionKeys({ ...draft, tailored: { ...draft.tailored, country: tailored(['a']) } }).at(-1)).toBe('country');
+  });
 });

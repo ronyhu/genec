@@ -40,6 +40,12 @@ export const CheckIcon = () => (
   </svg>
 );
 
+export const TrashIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" strokeWidth="1.8" {...shared}>
+    <path d="M3 5h12M7 5V3h4v2M4.5 5l.7 10h7.6l.7-10" />
+  </svg>
+);
+
 export const CrossIcon = () => (
   <svg width="18" height="18" viewBox="0 0 18 18" strokeWidth="2.2" {...shared}>
     <path d="M5 5l8 8M13 5l-8 8" />
