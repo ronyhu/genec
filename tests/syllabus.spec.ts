@@ -253,6 +253,7 @@ test('waiting for the next try looks different from giving up, and keeps its pla
   const main = page.getByRole('main');
   await expect(main).toContainText('עדיין עובדים על זה. ננסה שוב לבד');
   await expect(main).toContainText('כל מה שעשיתם נשמר');
+  await expect(main.getByText('Gemini לא הצליח לענות')).toHaveCSS('direction', 'rtl'); // although it starts with a Latin word
   await expect(main.getByRole('listitem').filter({ hasText: 'מחכה לניסיון הבא' })).toHaveText(/מתכננים את המודולים והשיעורים/); // not back at the first step
   await expect(page.getByRole('button', { name: 'לנסות שוב' })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 800 });
@@ -268,7 +269,7 @@ test('after the last try the learner decides, and can choose the simpler model',
   const id = await addBuilding('סתימה', { status: 'queued', stage: null, tries: 3, updatedAt: new Date(Date.now() - 3600_000) });
   await page.goto(`/new/${id}/syllabus`);
   await expect(title(page)).toHaveText('לא הצלחנו לבנות את התוכנית', { timeout: 20_000 });
-  await expect(page.getByText('Gemini לא הגיב')).toBeVisible();
+  await expect(page.getByText('Gemini לא הגיב')).toHaveCSS('direction', 'rtl'); // although it starts with a Latin word
   await expect(page.getByRole('button', { name: 'לנסות שוב' })).toBeEnabled();
   await page.getByRole('button', { name: 'להמשיך עם מודל פשוט יותר' }).click();
   await expect(title(page)).toHaveText('קורס סתימה', { timeout: 20_000 });
