@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MAX_SUBJECT, TAILORED_QUESTIONS, tailoredQuestionSchema, type TailoredKey, type TailoredQuestion } from '../core/onboarding';
-import { hasMixedWord, sameText } from '../core/text';
+import { hasMixedLetters, hasMixedWord, sameText } from '../core/text';
 import type { Locale } from '../i18n/locales';
 import { askGemini } from './gemini';
 import { MODELS } from './models';
@@ -30,6 +30,8 @@ const check = async <Shape extends z.ZodType>(prompt: string, shape: Shape) => {
 // People can choose these subjects, but the app shouldn't bring them up. Gemini sometimes does, even when told not to.
 const SENSITIVE = /הפרע|מחל(ה|ות|ת)|התמכר|דיכאון|אובדנ|disorder|illness|disease|addict|depress|suicid/i;
 
+const SUBJECT_RULE = 'an established field of knowledge, profession, craft, art, science, language, technology, sport, game or practical skill, or a clear part of one. It has its own body of knowledge, terms and methods, a good teacher could plan at least three modules of real lessons for it, and it\'s clear where the course would start. Niche and unusual subjects count if they have that depth. Short or misspelled is fine.';
+
 // Decides whether the text is a real subject for a full course. The rule: a field of knowledge or a skill, with enough depth to teach.
 // A subject can't be changed later and everything is built on it, so if this check can't run, there's no course.
 export const checkSubject = async (subject: string): Promise<SubjectCheck> => {
@@ -40,7 +42,7 @@ ${typed('answer', subject)}
 Genec builds full, structured courses. Decide whether the answer is a real subject for one.
 
 Verdicts:
-- subject: an established field of knowledge, profession, craft, art, science, language, technology, sport, game or practical skill, or a clear part of one. It has its own body of knowledge, terms and methods, a good teacher could plan at least three modules of real lessons for it, and it's clear where the course would start. Niche and unusual subjects count if they have that depth. Short or misspelled is fine.
+- subject: ${SUBJECT_RULE}
 - too_broad: a huge area made of separate subjects, where the first lessons would be completely different depending on what the learner means.
 - not_a_subject: anything else that has a meaning. This includes everyday actions, bodily functions, feelings, behaviors, personal problems, traits, wishes, objects and vague ideas, even when advice about them exists. A field that studies such a thing can be a subject, but the thing itself is not.
 ${UNCLEAR}
@@ -73,9 +75,30 @@ Suggestions: for too_broad and not_a_subject, otherwise an empty list. Give up t
   if (reply.verdict === 'subject') return null;
   const offer = reply.verdict === 'too_broad' || reply.verdict === 'not_a_subject';
   const suggestions = offer
-    ? [...new Set(reply.suggestions)].filter((suggestion) => !sameText(suggestion, subject) && !SENSITIVE.test(suggestion)).slice(0, 4)
+    ? [...new Set(reply.suggestions)].filter((suggestion) => !sameText(suggestion, subject) && !SENSITIVE.test(suggestion) && !hasMixedLetters(suggestion)).slice(0, 4)
     : [];
-  return { problem: reply.verdict, suggestions };
+  return { problem: reply.verdict, suggestions: await keepRealSubjects(suggestions) };
+};
+
+// Gemini judges better than it invents, so a second look at its own suggestions removes the weak ones.
+// If that look fails, we show none: a refusal without suggestions is better than a poor suggestion.
+const keepRealSubjects = async (suggestions: string[]) => {
+  if (suggestions.length === 0) return [];
+  const prompt = `Genec builds full, structured courses. Someone proposed these course subjects. Be strict and keep only the good ones.
+
+${suggestions.map((suggestion, index) => `${index}. ${suggestion}`).join('\n')}
+
+Keep one only if it is ${SUBJECT_RULE}
+
+Remove:
+- feelings, traits, habits, tips, wishes, slogans and self-help phrases, such as "charisma", "energy management", "habit formation" or "moments of calm"
+- therapy and treatment methods, which need a professional
+- huge areas that would themselves need narrowing, such as "sports" or "science"
+- anything misspelled, garbled or not natural in its language
+
+Practical skills with established methods, such as time management, meditation, public speaking and negotiation, are good.`;
+  const reply = await check(prompt, z.object({ keep: z.array(z.int()).describe('The numbers of the subjects to keep') }));
+  return suggestions.filter((_, index) => reply?.keep.includes(index));
 };
 
 // If Gemini can't answer this one, the learner may continue: the subject was already checked, and safety is checked separately.

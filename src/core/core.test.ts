@@ -6,7 +6,7 @@ import { checkAnswer, exerciseSchema } from './lessons/exercises';
 import { nextQuestion, questionKeys, questionRules, readAnswer, type Draft } from './onboarding';
 import { paragraphs, parseInline } from './lessons/inline';
 import { readLesson } from './lessons/lesson';
-import { cleanText, hasMixedWord, sameText } from './text';
+import { cleanText, hasMixedLetters, hasMixedWord, sameText } from './text';
 
 describe('blocks', () => {
   test('one block we cannot read does not affect the others', () => {
@@ -93,6 +93,8 @@ test.each(samples)('every ready lesson in the $course.id sample is complete', ({
 test('finds words that mix Hebrew with another alphabet', () => {
   for (const text of ['שליפת נتונים', 'לפقلות פעם אחת']) expect(hasMixedWord(text)).toBe(true);
   for (const text of ['ניתוח נתונים ב-Python', 'המילה مرحبا בערבית', 'שפת Rust', 'ה-API']) expect(hasMixedWord(text)).toBe(false);
+  expect(hasMixedLetters('סpanis')).toBe(true);
+  expect(hasMixedLetters('תכנות ב-Python')).toBe(false);
 });
 
 test('removes characters that can disguise a word', () => {

@@ -119,6 +119,7 @@ test('a subject without a direction gets suggestions, and one of them starts the
   await page.getByLabel('מה עוד תרצו ללמוד?').fill('אכילה');
   await page.getByRole('button', { name: 'להתחיל' }).click();
   await expect(page.getByText('״אכילה״ הוא לא נושא לקורס מלא')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'היסטוריה של האוכל' })).toHaveCount(0); // removed by the second look
   await page.getByRole('button', { name: 'בישול ביתי' }).click();
   await expect(title(page)).toHaveText('מה תרצו לדעת לעשות בסוף הקורס?');
   await expect(page.getByRole('banner')).toContainText('בישול ביתי');

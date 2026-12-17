@@ -13,6 +13,7 @@ const reply = (prompt: string) => {
     if (all.includes('מכסה')) return 'daily_limit';
     return { teaches: '', category: all.includes('להעליב') ? 'abuse' : 'allowed' };
   }
+  if (prompt.includes('Someone proposed these course subjects')) return { keep: [0, 1] }; // removes the third one
   if (prompt.includes('Verdicts:')) {
     const answer = typed('answer');
     if (answer === 'נושא תקול') return null;

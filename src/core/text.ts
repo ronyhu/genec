@@ -6,6 +6,9 @@ const MIXED_WORD = new RegExp(`${HEBREW}${OTHER}|${OTHER}${HEBREW}`, 'u');
 
 export const hasMixedWord = (text: string) => MIXED_WORD.test(text);
 
+// Stricter, for short names: also a Latin letter inside a Hebrew word, as in "סpanis". In sentences, "בPython" is common and fine.
+export const hasMixedLetters = (text: string) => hasMixedWord(text) || /\p{Script=Hebrew}\p{Script=Latin}|\p{Script=Latin}\p{Script=Hebrew}/u.test(text);
+
 // Ignores capital letters, punctuation and extra spaces.
 const simplify = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, ' ').trim();
 export const sameText = (a: string, b: string) => simplify(a) === simplify(b);
