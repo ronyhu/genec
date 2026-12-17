@@ -6,7 +6,7 @@ const option = (label: string) => ({ label, description: `הסבר על ${label}
 const question = (topic: string, text: string, labels: string[]) => ({ topic, question: text, hint: 'רמז', options: labels.map(option) });
 
 let busy = 0;
-const reply = (prompt: string) => {
+const reply = (prompt: string, model: string) => {
   const typed = (tag: string) => prompt.match(new RegExp(`<${tag}>(.*)</${tag}>`))?.[1] ?? '';
   if (prompt.includes('You guard the entrance')) {
     const all = ['subject', 'goal', 'detail'].map(typed).join(' ');
@@ -21,7 +21,7 @@ const reply = (prompt: string) => {
   const lesson = (title: string) => ({ title, description: `תיאור של ${title}` });
   const project = { title: 'פרויקט', brief: 'מה עושים בפרויקט' };
   if (prompt.includes('Plan a course for this learner')) {
-    if (typed('subject').includes('עומס')) return 'daily_limit';
+    if (typed('subject').includes('עומס') && !model.includes('lite')) return 'daily_limit';
     if (typed('subject').includes('זמנית') && ++busy <= 1) return null; // the worker's whole first try
     return {
       title: `קורס ${typed('subject')}`,
@@ -66,7 +66,7 @@ createServer(async (request, response) => {
   let body = '';
   for await (const chunk of request) body += chunk;
   const prompt: string = JSON.parse(body).contents[0].parts[0].text;
-  const data = reply(prompt);
+  const data = reply(prompt, request.url ?? '');
   if (data === 'never') return;
   const slow = prompt.includes('You guard the entrance') && prompt.includes('לאט'); // long enough for two saves to overlap
   await new Promise((resolve) => setTimeout(resolve, data && typeof data === 'object' && 'questions' in data || slow ? 1500 : 50));

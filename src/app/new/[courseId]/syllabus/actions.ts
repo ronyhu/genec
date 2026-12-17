@@ -24,11 +24,12 @@ export const buildSyllabus = async (courseId: string) => {
   redirect(`/new/${draft.id}/syllabus`);
 };
 
-export const retryJob = async (courseId: string) => {
+// `quick` uses the simpler model. Everything is checked for safety in the same way.
+export const retryJob = async (courseId: string, quick: boolean) => {
   const draft = await getLatestDraft(courseId);
   if (!draft) return;
   const { job } = await getLatestSyllabus(draft);
-  if (job?.status === 'failed') await startJob(draft.id, job.kind, job.request);
+  if (job?.status === 'failed') await startJob(draft.id, job.kind, job.request, quick === true);
   refresh();
 };
 

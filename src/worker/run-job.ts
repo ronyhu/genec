@@ -21,7 +21,7 @@ export const runJob = async (job: Job) => {
     if (safety !== 'allowed') return await failJob(job, safety);
 
     if (!(await setStage(job, 'writing'))) return;
-    const { syllabus, summary } = job.kind === 'change' ? await changeSyllabus(draft, before!, job.request) : { syllabus: await writeSyllabus(draft), summary: '' };
+    const { syllabus, summary } = job.kind === 'change' ? await changeSyllabus(draft, before!, job.request, job.quick) : { syllabus: await writeSyllabus(draft, job.quick), summary: '' };
 
     if (!(await setStage(job, 'reviewing'))) return;
     if (!(await isWritingAllowed(draft.subject, outlineText(syllabus)))) return await failJob(job, 'not_allowed');

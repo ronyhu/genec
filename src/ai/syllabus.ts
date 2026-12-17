@@ -65,7 +65,7 @@ const project = z.object({ title: text('Optional final project, or a small proje
 const readable = [(reply: unknown) => !hasMixedWord(JSON.stringify(reply)), 'A word mixes two alphabets.'] as const; // askGemini then tries again
 
 // Both use one try, because failed requests seem to count toward the small daily limit. The worker tries again later.
-export const writeSyllabus = async (draft: Draft): Promise<Syllabus> => {
+export const writeSyllabus = async (draft: Draft, quick = false): Promise<Syllabus> => {
   const prompt = `You are an expert teacher and curriculum designer. Plan a course for this learner.
 
 ${describeLearner(draft)}
@@ -76,7 +76,7 @@ ${rules(draft)}`;
     modules: z.array(z.object({ ...moduleShape, lessons: z.array(z.object(lessonShape)).min(2).max(7) })).min(2).max(7),
     project,
   }).refine(...readable);
-  const plan = await askGemini({ model: MODELS.writeSyllabus, prompt, shape, tries: 1, timeout: 120_000 });
+  const plan = await askGemini({ model: quick ? MODELS.writeSyllabusQuick : MODELS.writeSyllabus, prompt, shape, tries: 1, timeout: 120_000 });
   return {
     ...plan,
     modules: plan.modules.map((module) => ({
@@ -88,7 +88,7 @@ ${rules(draft)}`;
 };
 
 // Lessons and modules are numbered for the model. What it returns with a number stays the same item, with its id and choices.
-export const changeSyllabus = async (draft: Draft, syllabus: Syllabus, request: string): Promise<{ syllabus: Syllabus; summary: string }> => {
+export const changeSyllabus = async (draft: Draft, syllabus: Syllabus, request: string, quick = false): Promise<{ syllabus: Syllabus; summary: string }> => {
   const lessons = syllabus.modules.flatMap((module) => module.lessons);
   const NOTES = { normal: '', known: ' [already knows this, so it is left out]', deeper: ' [wants more depth]' };
   const outline = syllabus.modules.map((module, index) => [
@@ -124,7 +124,7 @@ ${rules(draft)}`;
     .refine(...readable)
     .transform((reply) => ({ ...reply, modules: reply.modules.filter((module) => module.lessons.length > 0) }))
     .refine(({ modules }) => modules.length > 0 && modules.reduce((sum, module) => sum + module.lessons.length, 0) <= MAX_LESSONS, 'The syllabus is empty or too long.');
-  const { summary, ...plan } = await askGemini({ model: MODELS.writeSyllabus, prompt, shape, tries: 1, timeout: 120_000 });
+  const { summary, ...plan } = await askGemini({ model: quick ? MODELS.writeSyllabusQuick : MODELS.writeSyllabus, prompt, shape, tries: 1, timeout: 120_000 });
   const used = new Set<string>(); // a number returned twice counts only once
   const keep = <Item extends { id: string }>(items: Item[], at: number | null) => {
     const item = at === null ? undefined : items[at - 1];

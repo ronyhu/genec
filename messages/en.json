@@ -102,6 +102,8 @@
     "failed": {"title": "We couldn't build the syllabus", "toAnswers": "Back to the answers"},
     "problems": {"not_allowed": "Genec only builds courses that develop knowledge and skills and do good, and this doesn't fit. Check your answers and what you asked for.", "unavailable": "Gemini didn't answer. Everything you did is saved. You can try again.", "daily_limit": "We've reached Gemini's daily limit. Everything you did is saved, and you can continue from {time}.", "off_topic": "This doesn't seem related to the course.", "unclear": "We couldn't understand this. Try other words.", "repeat": "That's already the subject of the course. Try something more specific.", "stale": "The syllabus changed in the meantime. Check it and try again.", "failed": "Something went wrong. Try again."},
     "retry": "Try again",
+    "quick": "Use a simpler model now",
+    "quickHint": "It takes a few seconds, but the wording may be less polished. You can build a better version later.",
     "dismiss": "Never mind",
     "intro": "Make it yours: add, remove, reorder, or mark what you already know. No lesson is written until you approve.",
     "why": "Why it's here:",

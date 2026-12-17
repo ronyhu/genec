@@ -100,6 +100,7 @@ test('a syllabus that drifts into something harmful is never shown', async ({ pa
   await page.getByRole('button', { name: 'לבנות תוכנית לימודים' }).click();
   await expect(title(page)).toHaveText('לא הצלחנו לבנות את התוכנית', { timeout: 20_000 });
   await expect(page.getByText('Genec בונה רק קורסים')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'להמשיך עם מודל פשוט יותר' })).toHaveCount(0);
   await page.getByRole('link', { name: 'חזרה לתשובות' }).click();
   await expect(title(page)).toHaveText('הבנו אתכם נכון?');
 });
@@ -111,6 +112,9 @@ test('at the daily limit, trying again waits for the reset', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'לנסות שוב' })).toBeDisabled();
   await page.goto('/');
   await expect(page.getByRole('article').filter({ hasText: 'עומס' })).toContainText('תוכנית הלימודים לא נבנתה');
+  await page.getByRole('article').filter({ hasText: 'עומס' }).click();
+  await page.getByRole('button', { name: 'להמשיך עם מודל פשוט יותר' }).click(); // only when the learner chooses it
+  await expect(title(page)).toHaveText('קורס עומס', { timeout: 20_000 });
 });
 
 test('changing an answer cancels a syllabus that is being built, and it can be built again', async ({ page }) => {

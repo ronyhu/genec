@@ -22,6 +22,13 @@
       "when": 1797503283568,
       "tag": "0002_add_syllabuses",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797505237142,
+      "tag": "0003_add_quick_jobs",
+      "breakpoints": true
     }
   ]
 }

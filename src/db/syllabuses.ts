@@ -7,7 +7,7 @@ import { getDatabase, type Database } from './client';
 import { HISTORY } from './jobs';
 import { courses, generationJobs, lessons, modules, projects, syllabuses } from './schema';
 
-export type SyllabusJob = { kind: 'syllabus' | 'change'; status: 'queued' | 'running' | 'failed'; stage: JobStage | null; problem: JobProblem | null; request: string; tries: number; updatedAt: Date };
+export type SyllabusJob = { kind: 'syllabus' | 'change'; status: 'queued' | 'running' | 'failed'; stage: JobStage | null; problem: JobProblem | null; request: string; quick: boolean; tries: number; updatedAt: Date };
 export type SyllabusState = {
   syllabus: Syllabus | null;
   canUndo: boolean;
@@ -25,7 +25,7 @@ export const getLatestSyllabus = async (draft: Draft): Promise<SyllabusState> =>
     syllabus: row ? syllabusSchema.parse(row.content) : null,
     canUndo: Boolean(row?.history.length),
     change: row?.change ?? null,
-    job: job ? { kind: job.kind, status: job.status, stage: job.stage, problem: job.problem, request: job.request, tries: job.tries, updatedAt: job.updatedAt } : null,
+    job: job ? { kind: job.kind, status: job.status, stage: job.stage, problem: job.problem, request: job.request, quick: job.quick, tries: job.tries, updatedAt: job.updatedAt } : null,
   };
 };
 export const getSyllabus = cache(getLatestSyllabus);
@@ -60,11 +60,11 @@ const isBusy = async (tx: Transaction, courseId: string) => {
 };
 
 // Does nothing when work is already running, so a double click starts it once.
-export const startJob = (courseId: string, kind: 'syllabus' | 'change', request = '') =>
+export const startJob = (courseId: string, kind: 'syllabus' | 'change', request = '', quick = false) =>
   withCourse(courseId, async (tx) => {
     if (await isBusy(tx, courseId)) return false;
     await tx.delete(generationJobs).where(eq(generationJobs.courseId, courseId));
-    await tx.insert(generationJobs).values({ courseId, kind, request });
+    await tx.insert(generationJobs).values({ courseId, kind, request, quick });
     return true;
   });
 

@@ -53,6 +53,7 @@ export const generationJobs = pgTable('generation_jobs', {
   courseId: uuid('course_id').notNull().unique().references(() => courses.id, { onDelete: 'cascade' }), // one at a time for each course
   kind: text('kind', { enum: ['syllabus', 'change'] }).notNull(),
   request: text('request').notNull().default(''), // the change the learner asked for
+  quick: boolean('quick').notNull().default(false), // the learner chose the simpler model, because the better one wasn't available
   status: text('status', { enum: ['queued', 'running', 'failed'] }).notNull().default('queued'),
   stage: text('stage', { enum: ['checking', 'writing', 'reviewing'] }),
   problem: text('problem', { enum: ['not_allowed', 'unavailable', 'daily_limit'] }),

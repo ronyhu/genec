@@ -44,8 +44,10 @@ const SyllabusPage = async ({ params }: PageProps<'/new/[courseId]/syllabus'>) =
       </Panel>
     );
   }
+  // Only when writing failed: the simpler model also does the safety checks, so it can't help if those failed.
+  const canUseQuick = job?.stage === 'writing' && !job.quick && job.problem !== 'not_allowed';
   const problem = job?.status === 'failed' && (
-    <JobProblem text={t(`problems.${job.problem ?? 'unavailable'}`, { time: resetTime })} waiting={waiting} retry={retryJob.bind(null, draft.id)}>
+    <JobProblem text={t(`problems.${job.problem ?? 'unavailable'}`, { time: resetTime })} waiting={waiting} retry={retryJob.bind(null, draft.id, false)} quick={canUseQuick ? retryJob.bind(null, draft.id, true) : undefined}>
       {syllabus
         ? <form action={dismissProblem.bind(null, draft.id)}><button className={link}>{t('dismiss')}</button></form>
         : <Link href={`/new/${draft.id}`} className={link}>{t('failed.toAnswers')}</Link>}
