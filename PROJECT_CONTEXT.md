@@ -228,6 +228,7 @@ Target: about 6-8 questions, mostly selectable answers with room for free text.
 
 - The question list and the rules for valid answers are in `src/core/onboarding.ts`. Moving a question means moving its key in one list.
 - `courses.status` is `onboarding` until the syllabus is approved. Every answer is a row in `course_answers`, which replaces the planned `tailored_answers` table and the separate level, time and style columns.
+- **Building progress on Home (requested by the user, built 2026-12-17):** the card of a course whose syllabus is being built shows a bar with the worker's real steps, and updates by itself. No invented percentages. Only the syllabus for now, because writing lessons isn't built yet.
 - Unfinished courses appear first on Home and can be deleted from the onboarding menu or their card.
 - Typed text is checked by Gemini before it's saved. Off-topic and unclear answers are explained and never saved. The subject always needs a successful check. For later answers, if only the quality check fails, the text is accepted as long as the safety check passed.
 - **What counts as a course subject (firm requirement from the user, 2026-12-16):** an established field of knowledge or skill with enough depth for a structured course. Valid: cooking, baking, Python, programming fundamentals, architecture, interior design, marketing, digital marketing, skincare, makeup. Not valid: crying, eating, insulting others, emotional regulation, and other actions, feelings, behaviors or vague ideas. The field that studies such a thing can be valid.

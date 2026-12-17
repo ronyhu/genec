@@ -33,6 +33,7 @@ export const recoverJobs = async (before: Date) => {
     .set({
       status: sql`case when ${generationJobs.tries} >= ${MAX_TRIES} then 'failed' else 'queued' end`,
       problem: sql`case when ${generationJobs.tries} >= ${MAX_TRIES} then 'unavailable' end`,
+      stage: null, // so nobody sees an old step while it waits
       updatedAt: new Date(),
     })
     .where(abandoned);
