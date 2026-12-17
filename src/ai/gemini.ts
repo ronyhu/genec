@@ -1,5 +1,6 @@
 // The only file that talks to Gemini. Replacing the provider means replacing this file.
 import { z } from 'zod';
+import { spendRequest } from './budget';
 
 // Tests point GEMINI_URL at a small local server with prepared replies, so they never use the real service.
 const url = () => process.env.GEMINI_URL ?? 'https://generativelanguage.googleapis.com';
@@ -32,6 +33,7 @@ export const askGemini = async <Shape extends z.ZodType>({ model, prompt, shape,
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) throw new Error('GEMINI_API_KEY is missing in .env.local.');
   for (let attempt = 1; ; attempt++) {
+    spendRequest(model);
     try {
       const response = await fetch(`${url()}/v1beta/models/${model}:generateContent`, {
         method: 'POST',

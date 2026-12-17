@@ -1,12 +1,15 @@
 // Writes real syllabuses and prints them for a person to judge. Each one uses 1 of the 20 free daily requests.
 // MODEL=gemini-3.5-flash-lite tries another model.
-// Usage: npx tsx --env-file=.env.local quality-test/syllabus.mts [python|architecture|parenting]
+// Usage: GEMINI_BUDGET=gemini-3.5-flash-lite:20 npx tsx --env-file=.env.local quality-test/syllabus.mts [python|architecture|parenting]
 import { readFile, writeFile } from 'node:fs/promises';
 import { isWritingAllowed } from '../src/ai/safety';
 import { MODELS } from '../src/ai/models';
 import { changeSyllabus, outlineText, writeSyllabus } from '../src/ai/syllabus';
 import type { Draft } from '../src/core/onboarding';
 import { findChanges, type Syllabus } from '../src/core/syllabus';
+import { requireBudget } from '../src/ai/budget';
+
+requireBudget();
 
 if (process.env.MODEL) Object.assign(MODELS, { writeSyllabus: process.env.MODEL });
 

@@ -98,6 +98,23 @@ All screens are mocked up in this design ("All screens" page on the canvas). The
 - Claude commits and pushes to work branches. The user reviews each pull request and merges it.
 - No `develop` or release branches. Automatic tests on GitHub can come later.
 
+### Agents (approved 2026-12-17)
+
+Three reusable agents in `.claude/agents/`. The main Claude session is the lead.
+
+| | Owns |
+|---|---|
+| `ai-engineer` | `src/ai`, `src/worker`, `quality-test`, the fake Gemini |
+| `app-developer` | `src/app`, `src/components`, queries in `src/db`, `messages`, browser tests |
+| `code-reviewer` | Nothing. Read-only tools |
+| Lead | Plans, `src/core`, tables and migrations, packages, this file, merging the work, running browser tests |
+
+- **Flow:** the user approves a plan, the lead commits the shared types and tables, the builders work in parallel in their own git worktrees, the lead connects and tests, the reviewer checks risky code, the user tries it and merges.
+- One owner for each file. An agent that needs another's file reports to the lead. Work that can't be split goes to one agent.
+- **Real Gemini (firm rule from the user):** every test with the real Gemini needs the user's permission first, with the number of daily requests it will use. Tests with the fake one don't. `.claude/hooks/real-gemini.mjs` makes Claude Code ask for `ai-engineer`, and `GEMINI_BUDGET` stops a script at the approved number. The lead follows the same rule.
+- **Speed:** test only what changed while working, and everything once before a push. Small fixes don't need an agent.
+- Apply a migration to the local database before the code that needs it goes live in the running app.
+
 ### Next steps
 
 Build order (approved 2026-12-16):

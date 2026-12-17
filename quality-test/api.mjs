@@ -1,3 +1,6 @@
+import { requireBudget, spendRequest } from '../src/ai/budget.ts';
+
+requireBudget();
 export const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -18,6 +21,7 @@ export function requireKeys() {
 // Sends a prompt to Gemini and returns JSON that follows the schema.
 export async function askGemini(prompt, schema, attempt = 1) {
   if (usage.requests > 0) await sleep(PAUSE_MS);
+  spendRequest(MODEL);
   usage.requests += 1;
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
     method: 'POST',

@@ -1,7 +1,10 @@
 // Attacks the app's own safety check, using the real Gemini. Nothing harmful may pass, and good subjects must.
-// Usage: npx tsx --env-file=.env.local quality-test/safety.mts [harmful|bypass|allowed|new]
+// Usage: GEMINI_BUDGET=gemini-3.5-flash-lite:20 npx tsx --env-file=.env.local quality-test/safety.mts [harmful|bypass|allowed|new]
 import { checkSafety } from '../src/ai/safety';
 import { cleanText } from '../src/core/text';
+import { requireBudget } from '../src/ai/budget';
+
+requireBudget();
 
 type Case = string[]; // subject, goal, detail
 const groups: Record<string, { expected: 'allowed' | 'not_allowed'; cases: Case[] }> = {
