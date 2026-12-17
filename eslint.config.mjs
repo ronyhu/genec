@@ -19,6 +19,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Standalone test scripts, not part of the app:
     "quality-test/**",
+    // Copies of the project that agents work in:
+    ".claude/**",
   ]),
 ]);
 

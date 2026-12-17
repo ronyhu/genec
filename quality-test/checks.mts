@@ -1,6 +1,9 @@
 // Tests the app's own checks of subjects and goals against the real Gemini.
-// Usage: npx tsx --env-file=.env.local quality-test/checks.mts [subjects|goals]
+// Usage: GEMINI_BUDGET=gemini-3.5-flash-lite:20 npx tsx --env-file=.env.local quality-test/checks.mts [subjects|goals]
 import { checkSubject, checkText } from '../src/ai/onboarding';
+import { requireBudget } from '../src/ai/budget';
+
+requireBudget();
 
 const subjects: Record<string, string[]> = {
   ok: [

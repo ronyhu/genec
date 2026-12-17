@@ -6,6 +6,8 @@ node_modules/
 .next/
 .DS_Store
 quality-test/results/
+.claude/worktrees/
+.claude/settings.local.json
 
 # App
 next-env.d.ts
