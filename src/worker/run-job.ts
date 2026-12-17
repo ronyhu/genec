@@ -5,6 +5,9 @@ import { typedTexts } from '@/core/onboarding';
 import { findChanges, typedTitles } from '@/core/syllabus';
 import { failJob, finishJob, keepResult, loadJobCourse, setStage, tryLater, type Job } from '@/db/jobs';
 
+// Gemini refuses the request itself, for example because of a wrong key or model name. Waiting doesn't change that.
+const isRefused = (error: unknown) => error instanceof Error && [400, 401, 403, 404].includes(Number(error.cause));
+
 // Each step first checks that the job is still wanted. Changing an answer or deleting the course cancels it.
 export const runJob = async (job: Job) => {
   try {
@@ -35,6 +38,7 @@ export const runJob = async (job: Job) => {
     console.error(`Job ${job.id}, try ${job.tries}:`, error);
     if (error instanceof GeminiDailyLimit) await failJob(job, 'daily_limit');
     else if (error instanceof GeminiBlocked) await failJob(job, 'not_allowed');
+    else if (isRefused(error)) await failJob(job, 'unavailable');
     else await tryLater(job);
   }
 };

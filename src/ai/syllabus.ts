@@ -65,7 +65,13 @@ const project = z.object({ title: text('Optional final project, or a small proje
 // When this fails, the worker tries again.
 const readable = (prompt: string) => [(reply: unknown) => !addsMixedWord(JSON.stringify(reply), prompt), 'A word mixes two alphabets.'] as const;
 
-// Both use one try, because failed requests seem to count toward the small daily limit. The worker tries again later.
+// The better model gets one try, because failed requests seem to count toward its small daily limit. The worker tries again later.
+// It's slow: a good syllabus can take about two minutes. Stopping it too early wastes the request.
+// The simpler model has a large limit and answers in seconds, so it tries again at once, like the safety checks.
+const writer = (quick: boolean) => (quick
+  ? { model: MODELS.writeSyllabusQuick, tries: 3, timeout: 60_000 }
+  : { model: MODELS.writeSyllabus, tries: 1, timeout: 240_000 });
+
 export const writeSyllabus = async (draft: Draft, quick = false): Promise<Syllabus> => {
   const prompt = `You are an expert teacher and curriculum designer. Plan a course for this learner.
 
@@ -77,7 +83,7 @@ ${rules(draft)}`;
     modules: z.array(z.object({ ...moduleShape, lessons: z.array(z.object(lessonShape)).min(2).max(7) })).min(2).max(7),
     project,
   }).refine(...readable(prompt));
-  const plan = await askGemini({ model: quick ? MODELS.writeSyllabusQuick : MODELS.writeSyllabus, prompt, shape, tries: 1, timeout: 120_000 });
+  const plan = await askGemini({ ...writer(quick), prompt, shape });
   return {
     ...plan,
     modules: plan.modules.map((module) => ({
@@ -125,7 +131,7 @@ ${rules(draft)}`;
     .refine(...readable(prompt))
     .transform((reply) => ({ ...reply, modules: reply.modules.filter((module) => module.lessons.length > 0) }))
     .refine(({ modules }) => modules.length > 0 && modules.reduce((sum, module) => sum + module.lessons.length, 0) <= MAX_LESSONS, 'The syllabus is empty or too long.');
-  const { summary, ...plan } = await askGemini({ model: quick ? MODELS.writeSyllabusQuick : MODELS.writeSyllabus, prompt, shape, tries: 1, timeout: 120_000 });
+  const { summary, ...plan } = await askGemini({ ...writer(quick), prompt, shape });
   const used = new Set<string>(); // a number returned twice counts only once
   const keep = <Item extends { id: string }>(items: Item[], at: number | null) => {
     const item = at === null ? undefined : items[at - 1];

@@ -4,7 +4,6 @@ import { recoverJobs, releaseJob, takeJob, type Job } from '../db/jobs';
 import { runJob } from './run-job';
 
 const ABANDONED = 10 * 60_000; // longer than any stage can take
-const RETRY_SECONDS = Number(process.env.RETRY_SECONDS ?? 30);
 let current: Job | null = null;
 
 const stop = async () => {
@@ -22,7 +21,7 @@ while (true) {
       await recoverJobs(new Date(Date.now() - ABANDONED));
       lastRecovery = Date.now();
     }
-    current = await takeJob(RETRY_SECONDS);
+    current = await takeJob();
     if (current) {
       await runJob(current);
       current = null;

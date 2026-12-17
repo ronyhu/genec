@@ -150,6 +150,13 @@ test('a short failure is tried again without asking the learner', async ({ page 
   await expect(lessons(page)).toHaveCount(4);
 });
 
+test('a busy Gemini is tried several times, and the page says when', async ({ page }) => {
+  await reachSummary(page, 'פקק תנועה');
+  await page.getByRole('button', { name: 'לבנות תוכנית לימודים' }).click();
+  await expect(page.getByText(/ננסה שוב לבד בסביבות .*\d\d:\d\d/)).toBeVisible({ timeout: 20_000 });
+  await expect(title(page)).toHaveText('קורס פקק תנועה', { timeout: 20_000 });
+});
+
 const addLesson = async (page: Page, name: string) => {
   await page.getByLabel('שיעור חדש במודול').first().fill(name);
   await page.getByRole('button', { name: 'להוסיף שיעור' }).first().click();
@@ -239,6 +246,17 @@ const finish = (id: string) => db.transaction(async (tx) => {
   await tx.delete(generationJobs).where(eq(generationJobs.courseId, id));
   await tx.insert(syllabuses).values({ courseId: id, content: { title: 'קורס', modules: [{ id: 'm', title: 'מודול', reason: '', lessons: [{ id: 'l', title: 'שיעור', description: '', depth: 'normal', typed: false }] }], project: { title: 'פרויקט', brief: '' } } });
 });
+
+test('after the last try the learner decides, and can choose the simpler model', async ({ page }) => {
+  const id = await addBuilding('סתימה', { status: 'queued', stage: null, tries: 3, updatedAt: new Date(Date.now() - 3600_000) });
+  await page.goto(`/new/${id}/syllabus`);
+  await expect(title(page)).toHaveText('לא הצלחנו לבנות את התוכנית', { timeout: 20_000 });
+  await expect(page.getByText('Gemini לא הגיב')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'לנסות שוב' })).toBeEnabled();
+  await page.getByRole('button', { name: 'להמשיך עם מודל פשוט יותר' }).click();
+  await expect(title(page)).toHaveText('קורס סתימה', { timeout: 20_000 });
+});
+
 const card = (page: Page, subject: string) => page.locator('article').filter({ hasText: subject });
 const READY = 'תוכנית הלימודים מחכה לכם';
 
@@ -312,7 +330,7 @@ test('home explains a wait and another try, without an empty bar', async ({ page
   await expect(card(page, 'נפחות')).not.toContainText('שלב');
   await expect(card(page, 'זכוכית')).toContainText('שלב 3 מתוך 3');
   await updateJob(id, { status: 'queued', stage: null, updatedAt: LATER });
-  await expect(card(page, 'זכוכית')).toContainText('ננסה שוב בקרוב');
+  await expect(card(page, 'זכוכית')).toContainText('ננסה שוב לבד בדקות הקרובות');
   await expect(card(page, 'זכוכית')).not.toContainText('שלב');
   await updateJob(id, { status: 'running', stage: 'checking', tries: 2 });
   await expect(card(page, 'זכוכית')).toContainText('מנסים שוב: שלב 1 מתוך 3');

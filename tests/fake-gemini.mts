@@ -6,6 +6,7 @@ const option = (label: string) => ({ label, description: `הסבר על ${label}
 const question = (topic: string, text: string, labels: string[]) => ({ topic, question: text, hint: 'רמז', options: labels.map(option) });
 
 let busy = 0;
+let jams = 0;
 let failedReviews = 0;
 let reviewedPlans = 0;
 const reply = (prompt: string, model: string) => {
@@ -27,6 +28,8 @@ const reply = (prompt: string, model: string) => {
   const project = { title: 'פרויקט', brief: 'מה עושים בפרויקט' };
   if (prompt.includes('Plan a course for this learner')) {
     if (typed('subject').includes('עומס') && !model.includes('lite')) return 'daily_limit';
+    // Overloaded, like the real one. Only the better model, so the simpler one can still be chosen.
+    if (!model.includes('lite') && (typed('subject').includes('סתימה') || (typed('subject').includes('פקק') && ++jams <= 2))) return 'busy';
     if (typed('subject').includes('זמנית') && ++busy <= 1) return null; // the worker's whole first try
     const again = typed('subject').includes('ביקורת') && ++reviewedPlans > 1;
     return {
@@ -77,8 +80,8 @@ createServer(async (request, response) => {
   const verySlow = /<subject>[^<]*איטי/.test(prompt) && /You review|Plan a course/.test(prompt); // longer than one short call
   const slow = prompt.includes('You guard the entrance') && prompt.includes('לאט'); // long enough for two saves to overlap
   await new Promise((resolve) => setTimeout(resolve, (data && typeof data === 'object' && 'questions' in data || slow ? 1500 : 50) + (verySlow ? 3000 : 0)));
-  const ok = data && data !== 'daily_limit';
-  response.statusCode = ok ? 200 : 429;
+  const ok = data && data !== 'daily_limit' && data !== 'busy';
+  response.statusCode = ok ? 200 : data === 'busy' ? 503 : 429;
   if (data === 'daily_limit') return response.end('{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}');
   response.end(JSON.stringify(ok ? { candidates: [{ content: { parts: [{ text: JSON.stringify(data) }] } }] } : {}));
 }).listen(FAKE_GEMINI_PORT);

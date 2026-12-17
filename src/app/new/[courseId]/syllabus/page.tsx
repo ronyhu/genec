@@ -10,16 +10,24 @@ import { KeepRefreshing } from '@/components/syllabus/keep-refreshing';
 import { SyllabusEditor } from '@/components/syllabus/syllabus-editor';
 import { nextReset } from '@/core/syllabus';
 import { getDraft } from '@/db/drafts';
+import { nextTry } from '@/db/jobs';
 import { getSyllabus, type SyllabusJob } from '@/db/syllabuses';
 import { addLesson, approve, changeItem, dismissProblem, requestChange, retryJob, undo } from './actions';
 
 export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getTranslations('onboarding'))('names.syllabus') });
 
+// Why the work isn't running. The worker normally takes a job within a second of its time, unless it's busy or stopped.
 const LATE = 15_000;
+const explainWait = (job: SyllabusJob | null, now: Date) => {
+  if (job?.status !== 'queued') return null;
+  const isLate = now.getTime() - (job.tries > 0 ? nextTry(job) : job.updatedAt).getTime() > LATE;
+  if (job.tries > 0) return isLate ? 'againLate' as const : 'again' as const;
+  return isLate ? 'late' as const : null;
+};
 const timing = (job: SyllabusJob | null) => {
   const now = new Date();
   const reset = nextReset(job?.problem === 'daily_limit' ? job.updatedAt : now);
-  return { reset, waiting: job?.problem === 'daily_limit' && now < reset, note: job?.status !== 'queued' ? null : job.tries > 0 ? 'again' as const : now.getTime() - job.updatedAt.getTime() > LATE ? 'late' as const : null };
+  return { reset, waiting: job?.problem === 'daily_limit' && now < reset, note: explainWait(job, now) };
 };
 
 // Always the first thing in the panel. React keeps the same element when the page changes, so screen readers announce the new text.
@@ -34,7 +42,10 @@ const SyllabusPage = async ({ params }: PageProps<'/new/[courseId]/syllabus'>) =
 
   const t = await getTranslations('syllabus');
   const { reset, waiting, note } = timing(job);
-  const resetTime = (await getFormatter()).dateTime(reset, { hour: '2-digit', minute: '2-digit' });
+  const format = await getFormatter();
+  const showTime = (time: Date) => format.dateTime(time, { hour: '2-digit', minute: '2-digit' });
+  const resetTime = showTime(reset);
+  const noteText = job && note && t(`building.${note}`, { time: showTime(nextTry(job)) });
   const busy = job !== null && job.status !== 'failed';
   const link = 'flex min-h-11 items-center rounded-[10px] border border-line-strong bg-panel px-5 text-[15px] font-semibold';
 
@@ -44,7 +55,7 @@ const SyllabusPage = async ({ params }: PageProps<'/new/[courseId]/syllabus'>) =
         <Status text={t('building.title')} />
         <KeepRefreshing every={2000} />
         <PageHeader compact title={t('building.title')} description={t('building.text')} />
-        <BuildingSteps stage={job.stage} note={note} />
+        <BuildingSteps stage={job.stage} waiting={job.status === 'queued' && job.tries > 0} note={noteText} />
       </Panel>
     );
   }
@@ -81,7 +92,7 @@ const SyllabusPage = async ({ params }: PageProps<'/new/[courseId]/syllabus'>) =
         busy={busy}
         resetTime={resetTime}
         notice={busy ? (
-          <p role="status" className="max-w-200 rounded-xl border border-dashed border-line-strong bg-panel p-4 text-base"><bdi>{t(note ? `building.${note}` : 'change.working')}</bdi></p>
+          <p role="status" className="max-w-200 rounded-xl border border-dashed border-line-strong bg-panel p-4 text-base"><bdi>{noteText ?? t('change.working')}</bdi></p>
         ) : problem && (
           <section className="flex max-w-200 flex-col gap-2 rounded-xl border border-accent-ink bg-panel p-4">
             <h2 className="font-heading text-lg font-semibold"><bdi>{t(job?.kind === 'syllabus' ? 'failed.title' : 'change.failed')}</bdi></h2>
