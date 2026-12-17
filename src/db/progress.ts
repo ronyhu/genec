@@ -1,4 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
+import type { Feedback } from '@/core/feedback';
 import { checkAnswer, exerciseSchema } from '@/core/lessons/exercises';
 import { getDatabase } from './client';
 import { toExercise } from './courses';
@@ -35,6 +36,28 @@ export const markCompleted = async (lessonId: string, completed: boolean) => {
     .insert(lessonProgress)
     .values({ ...row, completedAt })
     .onConflictDoUpdate({ target: [lessonProgress.userId, lessonProgress.lessonId], set: { completedAt } });
+};
+
+// Changes only the feedback, so when the lesson was started and finished stays as it was. Null clears it.
+// A lesson that was never opened has no row, and nothing to say about it, so nothing is saved. Tells whether it was.
+export const saveFeedback = async (lessonId: string, feedback: Feedback | null) => {
+  const row = await ownLesson(lessonId);
+  if (!row) return false;
+  const saved = await getDatabase()
+    .update(lessonProgress)
+    .set({ feedback })
+    .where(and(eq(lessonProgress.userId, row.userId), eq(lessonProgress.lessonId, row.lessonId)))
+    .returning({ id: lessonProgress.id });
+  return saved.length > 0;
+};
+
+export const getFeedback = async (lessonId: string) => {
+  const user = await getCurrentUser();
+  const [row] = await getDatabase()
+    .select({ feedback: lessonProgress.feedback })
+    .from(lessonProgress)
+    .where(and(eq(lessonProgress.lessonId, lessonId), eq(lessonProgress.userId, user.id)));
+  return row?.feedback ?? null;
 };
 
 // Checks the answer again on the server, because anything sent by a browser can be changed on the way.

@@ -43,6 +43,7 @@
     "unfinish": "Mark as not finished",
     "notSaved": "We couldn't save your answer. Click it again.",
     "changeNotSaved": "We couldn't save this change. Try again in a moment.",
+    "feedback": {"question": "How was this lesson? (optional)", "too_easy": "Too easy", "just_right": "Just right", "too_hard": "Too hard", "unclear": "Unclear"},
     "outline": "Course content",
     "position": "Lesson {number} of {total}",
     "planned": "Not written yet",
