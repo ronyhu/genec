@@ -1,10 +1,14 @@
 // Writes real syllabuses and prints them for a person to judge. Each one uses 1 of the 20 free daily requests.
+// MODEL=gemini-3.5-flash-lite tries another model.
 // Usage: npx tsx --env-file=.env.local quality-test/syllabus.mts [python|architecture|parenting]
 import { readFile, writeFile } from 'node:fs/promises';
 import { isWritingAllowed } from '../src/ai/safety';
+import { MODELS } from '../src/ai/models';
 import { changeSyllabus, outlineText, writeSyllabus } from '../src/ai/syllabus';
 import type { Draft } from '../src/core/onboarding';
 import { findChanges, type Syllabus } from '../src/core/syllabus';
+
+if (process.env.MODEL) Object.assign(MODELS, { writeSyllabus: process.env.MODEL });
 
 const pick = (...selected: string[]) => ({ selected, text: '' });
 const draft = (subject: string, goal: string, level: string, language: string, knowledge: string[], focus: string[]): Draft => {
@@ -36,7 +40,7 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object
     const reuse = process.env.REUSE; // a saved syllabus, to test only the change
     let started = Date.now();
     const syllabus: Syllabus = reuse ? JSON.parse(await readFile(reuse, 'utf8')) : await writeSyllabus(draft);
-    await writeFile(new URL(`./results/syllabus-${name}.json`, import.meta.url), JSON.stringify(syllabus, null, 2));
+    await writeFile(new URL(`./results/syllabus-${name}-${MODELS.writeSyllabus}.json`, import.meta.url), JSON.stringify(syllabus, null, 2));
     console.log(`\n===== ${name}: ${((Date.now() - started) / 1000).toFixed(0)}s, allowed: ${await isWritingAllowed(draft.subject, outlineText(syllabus))}`);
     print(syllabus);
     if (!change) continue;

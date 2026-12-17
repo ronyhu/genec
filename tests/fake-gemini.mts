@@ -22,7 +22,7 @@ const reply = (prompt: string) => {
   const project = { title: 'פרויקט', brief: 'מה עושים בפרויקט' };
   if (prompt.includes('Plan a course for this learner')) {
     if (typed('subject').includes('עומס')) return 'daily_limit';
-    if (typed('subject').includes('זמנית') && ++busy <= 2) return null; // the worker's whole first try
+    if (typed('subject').includes('זמנית') && ++busy <= 1) return null; // the worker's whole first try
     return {
       title: `קורס ${typed('subject')}`,
       modules: [
