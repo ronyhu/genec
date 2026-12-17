@@ -1,4 +1,4 @@
-// Adds the sample courses. Run it with `npm run db:seed`.
+// Adds the sample courses, and new exercises to the ones that are already there. Run it with `npm run db:seed`.
 import { connect } from './client';
 import { seedSamples } from './samples';
 
