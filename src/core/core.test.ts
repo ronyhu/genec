@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { samples } from '../db/samples';
 import { countReadyLessons, courseProgress, locateLesson, suggestLesson, type LessonSummary } from './course';
 import { readBlocks } from './lessons/blocks';
-import { checkAnswer, exerciseSchema } from './lessons/exercises';
+import { checkAnswer, exerciseSchema, shownOrder } from './lessons/exercises';
 import { nextQuestion, questionKeys, questionRules, readAnswer, type Draft } from './onboarding';
 import { paragraphs, parseInline } from './lessons/inline';
 import { readLesson } from './lessons/lesson';
@@ -43,6 +43,59 @@ test('an answer is checked against its exercise', () => {
   expect(checkAnswer(exercise, 1)).toEqual({ correct: true });
   expect(checkAnswer(exercise, 0)).toEqual({ correct: false });
   for (const invalid of [2, -1, 0.5, '1', 'length', null, undefined]) expect(checkAnswer(exercise, invalid)).toBeNull();
+});
+
+describe('putting steps in order', () => {
+  const exercise = { type: 'order', id: '1', question: '?', steps: ['a', 'b', 'c'], explanation: '!' } as const;
+
+  test('needs 3 to 6 different steps', () => {
+    const isValid = (steps: string[]) => exerciseSchema.safeParse({ ...exercise, steps }).success;
+    expect(isValid(['a', 'b', 'c'])).toBe(true);
+    expect(isValid(['a', 'b', 'c', 'd', 'e', 'f'])).toBe(true);
+    for (const steps of [['a', 'b'], ['a', 'b', 'c', 'd', 'e', 'f', 'g'], ['a', 'b', 'a'], ['a', 'b', ' a '], ['a', 'b', ' ']]) expect(isValid(steps)).toBe(false);
+  });
+
+  test('is right only when every step is in place', () => {
+    const order = exerciseSchema.parse(exercise);
+    expect(checkAnswer(order, [0, 1, 2])).toEqual({ correct: true });
+    expect(checkAnswer(order, [0, 2, 1])).toEqual({ correct: false });
+    for (const invalid of [[], [0, 1], [0, 1, 1], [0, 1, 3], [0, 1, -1], [0, 1, 0.5], [0, 1, '2'], [0, 1, 2, 2], new Array(3), 0, '012', { length: 3 }, null, undefined]) {
+      expect(checkAnswer(order, invalid)).toBeNull();
+    }
+  });
+
+  test('shows the steps scrambled, always in the same way', () => {
+    const orders = new Set<string>();
+    for (let id = 0; id < 200; id++) {
+      for (const steps of [['a', 'b', 'c'], ['a', 'b', 'c', 'd', 'e', 'f']]) {
+        const shown = shownOrder({ id: String(id), steps });
+        expect(shownOrder({ id: String(id), steps })).toEqual(shown);
+        expect([...shown].sort()).toEqual(steps.map((_, step) => step));
+        expect(shown).not.toEqual(steps.map((_, step) => step));
+        orders.add(shown.join());
+      }
+    }
+    expect(orders.size).toBeGreaterThan(50);
+  });
+});
+
+describe('choosing everything that is right', () => {
+  const exercise = { type: 'multiple', id: '1', question: '?', options: ['a', 'b', 'c', 'd'], correctOptions: [0, 2], explanation: '!' };
+
+  test('needs at least two correct options that exist, and a wrong one', () => {
+    const isValid = (change: object) => exerciseSchema.safeParse({ ...exercise, ...change }).success;
+    expect(isValid({})).toBe(true);
+    for (const correctOptions of [[], [0], [0, 0], [0, 4], [0, -1], [0, 1, 2, 3]]) expect(isValid({ correctOptions })).toBe(false);
+    expect(isValid({ options: ['a', 'b'], correctOptions: [0, 1] })).toBe(false);
+  });
+
+  test('is right when all of them are chosen and nothing else, in any order', () => {
+    const multiple = exerciseSchema.parse(exercise);
+    expect(checkAnswer(multiple, [0, 2])).toEqual({ correct: true });
+    expect(checkAnswer(multiple, [2, 0])).toEqual({ correct: true });
+    for (const wrong of [[0], [0, 1], [0, 1, 2], [0, 1, 2, 3]]) expect(checkAnswer(multiple, wrong)).toEqual({ correct: false });
+    for (const invalid of [[], [0, 0], [0, 4], [-1], [0.5], ['0'], new Array(2), 0, 'ab', null, undefined]) expect(checkAnswer(multiple, invalid)).toBeNull();
+  });
 });
 
 describe('a course', () => {

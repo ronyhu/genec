@@ -1,9 +1,9 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
-import { and, eq } from 'drizzle-orm';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { connect } from '../src/db/client';
 import { LOCAL_USER_ID } from '../src/db/local-user';
 import { sampleId } from '../src/db/samples/id';
-import { lessonProgress, users } from '../src/db/schema';
+import { exerciseAttempts, lessonProgress, users } from '../src/db/schema';
 import { coursePath, lessonPath, TEST_DATABASE_URL } from './database';
 
 const COURSE = coursePath('stocks');
@@ -248,6 +248,186 @@ test.describe('feedback on a lesson', () => {
       }
     } finally {
       await db.update(users).set({ locale: 'he' });
+    }
+  });
+});
+
+test.describe('exercises with a check button', () => {
+  const db = connect(TEST_DATABASE_URL);
+  const PYTHON = lessonPath('python', '3-1');
+  const ORDER = sampleId('python/exercise-3-1-4');
+  const MULTIPLE = sampleId('python/exercise-3-1-5');
+  const STEPS = [/נכנסת לפרמטר/, /נוצר ומקבל/, /הלולאה עוברת/, /הסכום מחולק/, /הפקודה return/];
+  const order = (page: Page) => page.getByRole('group', { name: /באיזה סדר הדברים קורים/ });
+  const multiple = (page: Page) => page.getByRole('group', { name: /אילו מהקריאות יחזירו 2/ });
+  const rows = (group: Locator) => group.locator('button[aria-pressed]');
+  const row = (group: Locator, text: RegExp | string) => rows(group).filter({ hasText: text });
+  const step = (page: Page, number: number) => row(order(page), STEPS[number - 1]);
+  const place = (page: Page, number: number) => step(page, number).locator('span').first();
+  const check = (group: Locator) => group.getByRole('button', { name: 'בדיקה' });
+  const attempts = async (exerciseId: string) =>
+    (await db.select().from(exerciseAttempts).where(eq(exerciseAttempts.exerciseId, exerciseId)).orderBy(asc(exerciseAttempts.createdAt))).map(({ answer, correct }) => ({ answer, correct }));
+  const failSaving = (page: Page) => page.route('**/*', (route) => (route.request().method() === 'POST' ? route.abort() : route.continue()));
+
+  test.beforeEach(() => db.delete(exerciseAttempts).where(inArray(exerciseAttempts.exerciseId, [ORDER, MULTIPLE])));
+  test.afterAll(() => db.$client.end());
+
+  test('steps are scrambled in the same way on every visit, and clicks number them', async ({ page }) => {
+    await page.goto(PYTHON);
+    const shown = await rows(order(page)).allTextContents();
+    expect(shown).toHaveLength(5);
+    expect(STEPS.every((text, index) => text.test(shown[index]))).toBe(false);
+    await page.reload();
+    await expect(rows(order(page))).toHaveText(shown);
+
+    for (const number of [1, 2, 3]) await step(page, number).click();
+    await expect(place(page, 3)).toHaveText('3');
+    await expect(order(page).getByRole('status')).toHaveText('מוספרו 3 מתוך 5 שלבים'); // for screen readers
+    await step(page, 1).click(); // takes it out, and the others keep their numbers
+    await expect(step(page, 1)).toHaveAttribute('aria-pressed', 'false');
+    await expect(place(page, 1)).toHaveText('');
+    await expect(place(page, 2)).toHaveText('2');
+    await expect(place(page, 3)).toHaveText('3');
+    await step(page, 4).click(); // fills the empty place first
+    await expect(place(page, 4)).toHaveText('1');
+    await step(page, 5).click();
+    await step(page, 1).click();
+    await expect(place(page, 5)).toHaveText('4');
+    await expect(place(page, 1)).toHaveText('5');
+    await expect(check(order(page))).toBeEnabled();
+  });
+
+  test('a wrong order says what is in place, and the right one rearranges the list', async ({ page }) => {
+    await page.goto(PYTHON);
+    for (const number of [1, 2, 3, 5, 4]) await step(page, number).click();
+    await check(order(page)).click();
+    const status = order(page).getByRole('status');
+    await expect(status).toHaveText('3 מתוך 5 במקום הנכון. לחצו על מה שצריך לשנות.');
+    await expect(step(page, 1)).toContainText('(במקום הנכון)');
+    await expect(step(page, 4)).toContainText('(לא במקום הנכון)');
+    await expect.poll(() => attempts(ORDER)).toEqual([{ answer: [0, 1, 2, 4, 3], correct: false }]);
+    await page.reload();
+    await expect(status).toContainText('3 מתוך 5 במקום הנכון'); // the last try is still there
+
+    await step(page, 5).click();
+    await expect(status).not.toContainText('במקום הנכון'); // a change clears the result
+    await expect(step(page, 1)).not.toContainText('במקום הנכון');
+    await step(page, 4).click(); // takes step 4 out of the fifth place too
+    await step(page, 4).click(); // and puts it in the first empty one, the fourth
+    await step(page, 5).click();
+    await check(order(page)).focus();
+    await page.keyboard.press('Enter');
+    const result = order(page).getByText('נכון! קודם הארגומנט נכנס לפרמטר');
+    await expect(result).toBeFocused(); // the check button is gone, but the keyboard isn't lost
+    await expect(check(order(page))).toHaveCount(0);
+    await expect(rows(order(page))).toHaveText(STEPS);
+    await expect.poll(() => attempts(ORDER)).toHaveLength(2);
+    await page.reload();
+    await expect(result).toBeVisible();
+    await expect(rows(order(page))).toHaveText(STEPS);
+  });
+
+  test('fixing the first two places keeps the steps that were already right', async ({ page }) => {
+    await page.goto(PYTHON);
+    for (const number of [2, 1, 3, 4, 5]) await step(page, number).click();
+    await check(order(page)).click();
+    await expect(order(page).getByRole('status')).toHaveText('3 מתוך 5 במקום הנכון. לחצו על מה שצריך לשנות.');
+    await step(page, 2).click();
+    await step(page, 1).click();
+    for (const number of [3, 4, 5]) await expect(place(page, number)).toHaveText(String(number));
+    await expect(check(order(page))).toBeDisabled();
+    await step(page, 1).click();
+    await step(page, 2).click();
+    await check(order(page)).click();
+    await expect(order(page).getByText('נכון! קודם הארגומנט נכנס לפרמטר')).toBeVisible();
+    await expect.poll(() => attempts(ORDER)).toEqual([{ answer: [1, 0, 2, 3, 4], correct: false }, { answer: [0, 1, 2, 3, 4], correct: true }]);
+  });
+
+  test('both exercises speak the English interface', async ({ page }) => {
+    await db.update(users).set({ locale: 'en' });
+    try {
+      await page.goto(PYTHON);
+      await expect(order(page)).toContainText('Click the steps in order. Click again to undo.');
+      await step(page, 1).click();
+      await expect(order(page).getByRole('status')).toHaveText('1 of 5 steps numbered');
+      await expect(order(page).getByRole('button', { name: 'Check' })).toBeDisabled();
+      const group = multiple(page);
+      await expect(group).toContainText('There\'s more than one right answer. Choose all of them.');
+      await rows(group).nth(1).click();
+      await group.getByRole('button', { name: 'Check' }).click();
+      await expect(group.getByRole('status')).toHaveText('Not yet. Not everything you chose fits.');
+      await expect(rows(group).nth(1)).toContainText('(doesn\'t fit)');
+    } finally {
+      await db.update(users).set({ locale: 'he' });
+    }
+  });
+
+  test('choosing all the answers says what is wrong, but not which are missing', async ({ page }) => {
+    await page.goto(PYTHON);
+    const group = multiple(page);
+    const status = group.getByRole('status');
+    const [first, swapped, list, , low] = await rows(group).all();
+    await expect(check(group)).toBeDisabled();
+    expect(await first.locator('code').evaluate((code) => getComputedStyle(code).direction)).toBe('ltr');
+
+    await first.click();
+    await swapped.click();
+    await check(group).click();
+    await expect(status).toHaveText('עוד לא. לא כל מה שבחרתם מתאים.');
+    await expect(first).toContainText('(נכון)');
+    await expect(swapped).toContainText('(לא מתאים)');
+    await expect(list).toHaveText('count_above_target([1500, 1600], 1000)'); // says nothing about what wasn't chosen
+
+    await swapped.click();
+    await expect(status).toHaveText('');
+    await check(group).click();
+    await expect(status).toHaveText('כל מה שבחרתם נכון, אבל חסרות עוד תשובות.');
+    await list.click();
+    await check(group).click();
+    await expect(status).toHaveText('כל מה שבחרתם נכון, אבל חסרה עוד תשובה אחת.');
+    await expect(low).toHaveText('count_above_target(sales, 1000)');
+    await low.click();
+    await check(group).click();
+    await expect(group.getByText('נכון! הפונקציה סופרת')).toBeFocused();
+    await expect.poll(() => attempts(MULTIPLE)).toEqual([
+      { answer: [0, 1], correct: false }, { answer: [0], correct: false }, { answer: [0, 2], correct: false }, { answer: [0, 2, 4], correct: true },
+    ]);
+    await page.reload();
+    await expect(group.getByText('נכון! הפונקציה סופרת')).toBeVisible();
+    await expect(group.locator('button[aria-pressed=true]')).toHaveCount(3);
+  });
+
+  test('a right answer that could not be saved can be saved again', async ({ page }) => {
+    await page.goto(PYTHON);
+    await page.waitForLoadState('networkidle');
+    await failSaving(page);
+    const group = multiple(page);
+    for (const index of [0, 2, 4]) await rows(group).nth(index).click();
+    await check(group).click();
+    await expect(group.getByRole('alert')).toHaveText('לא הצלחנו לשמור את השינוי. נסו שוב בעוד רגע.');
+    const result = group.getByText('נכון! הפונקציה סופרת');
+    await expect(result).toBeVisible();
+    expect(await attempts(MULTIPLE)).toEqual([]);
+    await page.unrouteAll();
+    await check(group).click();
+    await expect.poll(() => attempts(MULTIPLE)).toEqual([{ answer: [0, 2, 4], correct: true }]);
+    await expect(group.getByRole('alert')).toHaveCount(0);
+    await expect(check(group)).toHaveCount(0);
+    await expect(result).toBeFocused();
+  });
+
+  test('both fit a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(PYTHON);
+    for (const group of [order(page), multiple(page)]) {
+      await expect(rows(group)).toHaveCount(5);
+      // The panel hides what sticks out of it, so the rows themselves are measured.
+      for (const button of await rows(group).all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+        expect(await button.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+      }
     }
   });
 });
