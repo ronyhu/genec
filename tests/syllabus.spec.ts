@@ -153,7 +153,7 @@ test('a short failure is tried again without asking the learner', async ({ page 
 test('a busy Gemini is tried several times, and the page says when', async ({ page }) => {
   await reachSummary(page, 'פקק תנועה');
   await page.getByRole('button', { name: 'לבנות תוכנית לימודים' }).click();
-  await expect(page.getByText(/ננסה שוב לבד בסביבות .*\d\d:\d\d/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/הניסיון הבא יתחיל בסביבות .*\d\d:\d\d/)).toBeVisible({ timeout: 20_000 });
   await expect(title(page)).toHaveText('קורס פקק תנועה', { timeout: 20_000 });
 });
 
@@ -247,6 +247,23 @@ const finish = (id: string) => db.transaction(async (tx) => {
   await tx.insert(syllabuses).values({ courseId: id, content: { title: 'קורס', modules: [{ id: 'm', title: 'מודול', reason: '', lessons: [{ id: 'l', title: 'שיעור', description: '', depth: 'normal', typed: false }] }], project: { title: 'פרויקט', brief: '' } } });
 });
 
+test('waiting for the next try looks different from giving up, and keeps its place', async ({ page }) => {
+  const id = await addBuilding('טוויה', { status: 'queued', stage: 'writing', updatedAt: LATER });
+  await page.goto(`/new/${id}/syllabus`);
+  const main = page.getByRole('main');
+  await expect(main).toContainText('עדיין עובדים על זה. ננסה שוב לבד');
+  await expect(main).toContainText('כל מה שעשיתם נשמר');
+  await expect(main.getByRole('listitem').filter({ hasText: 'מחכה לניסיון הבא' })).toHaveText(/מתכננים את המודולים והשיעורים/); // not back at the first step
+  await expect(page.getByRole('button', { name: 'לנסות שוב' })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await updateJob(id, { status: 'failed', problem: 'unavailable' });
+  await expect(page.getByRole('button', { name: 'לנסות שוב' })).toBeVisible();
+  await expect(main).not.toContainText('עדיין עובדים על זה');
+  await page.goto('/');
+  await expect(card(page, 'טוויה')).toContainText('תוכנית הלימודים לא נבנתה');
+});
+
 test('after the last try the learner decides, and can choose the simpler model', async ({ page }) => {
   const id = await addBuilding('סתימה', { status: 'queued', stage: null, tries: 3, updatedAt: new Date(Date.now() - 3600_000) });
   await page.goto(`/new/${id}/syllabus`);
@@ -330,7 +347,7 @@ test('home explains a wait and another try, without an empty bar', async ({ page
   await expect(card(page, 'נפחות')).not.toContainText('שלב');
   await expect(card(page, 'זכוכית')).toContainText('שלב 3 מתוך 3');
   await updateJob(id, { status: 'queued', stage: null, updatedAt: LATER });
-  await expect(card(page, 'זכוכית')).toContainText('ננסה שוב לבד בדקות הקרובות');
+  await expect(card(page, 'זכוכית')).toContainText('עדיין בונים. Gemini עמוס, וננסה שוב לבד בקרוב');
   await expect(card(page, 'זכוכית')).not.toContainText('שלב');
   await updateJob(id, { status: 'running', stage: 'checking', tries: 2 });
   await expect(card(page, 'זכוכית')).toContainText('מנסים שוב: שלב 1 מתוך 3');

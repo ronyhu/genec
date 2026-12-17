@@ -24,11 +24,10 @@ const hasWaited = lt(generationJobs.updatedAt, sql`now() - ${RETRY_SECONDS} * ($
 
 // Only writing with the better model uses the small limit. The other steps and the simpler model can be more patient.
 const isLastTry = sql`${generationJobs.tries} >= case when ${generationJobs.stage} = 'writing' and not ${generationJobs.quick} then ${sql.raw(`${MAX_TRIES_HYDROGEN}`)} else ${sql.raw(`${MAX_TRIES}`)} end`;
-// A waiting job has no stage, so nobody sees an old step. A failed one keeps it, because it shows whether the simpler model can help.
+// The stage stays: while waiting it shows where the work stopped, and after failing whether the simpler model can help.
 const waitOrFail = {
   status: sql`case when ${isLastTry} then 'failed' else 'queued' end`,
   problem: sql`case when ${isLastTry} then 'unavailable' end`,
-  stage: sql`case when ${isLastTry} then ${generationJobs.stage} end`,
 };
 
 // Takes the oldest job that doesn't have to wait anymore.

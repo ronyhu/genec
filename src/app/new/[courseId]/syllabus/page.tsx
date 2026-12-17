@@ -8,6 +8,7 @@ import { BuildingSteps } from '@/components/syllabus/building-steps';
 import { JobProblem } from '@/components/syllabus/job-problem';
 import { KeepRefreshing } from '@/components/syllabus/keep-refreshing';
 import { SyllabusEditor } from '@/components/syllabus/syllabus-editor';
+import { WaitingNotice } from '@/components/syllabus/waiting-notice';
 import { nextReset } from '@/core/syllabus';
 import { getDraft } from '@/db/drafts';
 import { nextTry } from '@/db/jobs';
@@ -47,6 +48,7 @@ const SyllabusPage = async ({ params }: PageProps<'/new/[courseId]/syllabus'>) =
   const resetTime = showTime(reset);
   const noteText = job && note && t(`building.${note}`, { time: showTime(nextTry(job)) });
   const busy = job !== null && job.status !== 'failed';
+  const isBetweenTries = job?.status === 'queued' && job.tries > 0;
   const link = 'flex min-h-11 items-center rounded-[10px] border border-line-strong bg-panel px-5 text-[15px] font-semibold';
 
   if (busy && (job.kind === 'syllabus' || !syllabus)) {
@@ -54,8 +56,8 @@ const SyllabusPage = async ({ params }: PageProps<'/new/[courseId]/syllabus'>) =
       <Panel>
         <Status text={t('building.title')} />
         <KeepRefreshing every={2000} />
-        <PageHeader compact title={t('building.title')} description={t('building.text')} />
-        <BuildingSteps stage={job.stage} waiting={job.status === 'queued' && job.tries > 0} note={noteText} />
+        <PageHeader compact title={t('building.title')} description={t(isBetweenTries ? 'building.longer' : 'building.text')} />
+        <BuildingSteps stage={job.stage} waiting={isBetweenTries} note={noteText} />
       </Panel>
     );
   }
@@ -92,7 +94,11 @@ const SyllabusPage = async ({ params }: PageProps<'/new/[courseId]/syllabus'>) =
         busy={busy}
         resetTime={resetTime}
         notice={busy ? (
-          <p role="status" className="max-w-200 rounded-xl border border-dashed border-line-strong bg-panel p-4 text-base"><bdi>{noteText ?? t('change.working')}</bdi></p>
+          <div role="status">
+            {isBetweenTries && noteText
+              ? <WaitingNotice text={noteText} />
+              : <p className="max-w-200 rounded-xl border border-dashed border-line-strong bg-panel p-4 text-base"><bdi>{noteText ?? t('change.working')}</bdi></p>}
+          </div>
         ) : problem && (
           <section className="flex max-w-200 flex-col gap-2 rounded-xl border border-accent-ink bg-panel p-4">
             <h2 className="font-heading text-lg font-semibold"><bdi>{t(job?.kind === 'syllabus' ? 'failed.title' : 'change.failed')}</bdi></h2>
