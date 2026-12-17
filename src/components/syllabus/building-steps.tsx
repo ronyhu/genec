@@ -2,9 +2,9 @@ import { getTranslations } from 'next-intl/server';
 import type { JobStage } from '@/core/syllabus';
 import { PathStep } from '../course/path-step';
 
-const STAGES = ['checking', 'writing', 'reviewing'] as const;
-
 // The stages are real: the worker reports each one when it starts.
+export const STAGES = ['checking', 'writing', 'reviewing'] as const;
+
 export const BuildingSteps = async ({ stage, note }: { stage: JobStage | null; note: 'late' | 'again' | null }) => {
   const t = await getTranslations('syllabus.building');
   const current = stage ? STAGES.indexOf(stage) : 0;

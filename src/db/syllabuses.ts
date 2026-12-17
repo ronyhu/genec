@@ -33,18 +33,28 @@ export const getLatestSyllabus = async (draft: Draft): Promise<SyllabusState> =>
 };
 export const getSyllabus = cache(getLatestSyllabus);
 
+// Without a stage, the work waits to start, or to start again.
+export type SyllabusStatus = { state: 'building'; stage: JobStage | null; again: boolean } | { state: 'failed' | 'ready' };
+
 // For the cards on the home page.
 export const getSyllabusStatuses = async (drafts: Draft[]) => {
   const ids = drafts.map((draft) => draft.id);
-  const statuses = new Map<string, 'building' | 'failed' | 'ready'>();
+  const statuses = new Map<string, SyllabusStatus>();
   if (ids.length === 0) return statuses;
-  const db = getDatabase();
-  const [jobs, ready] = await Promise.all([
-    db.select({ id: generationJobs.courseId, status: generationJobs.status }).from(generationJobs).where(inArray(generationJobs.courseId, ids)),
-    db.select({ id: syllabuses.courseId }).from(syllabuses).where(inArray(syllabuses.courseId, ids)),
-  ]);
-  for (const job of jobs) statuses.set(job.id, job.status === 'failed' ? 'failed' : 'building');
-  for (const { id } of ready) statuses.set(id, 'ready'); // a change that's still being made doesn't hide the syllabus
+  // One query, because between two the worker could finish: no job anymore, no syllabus yet, and the page would stop updating.
+  const rows = await getDatabase()
+    .select({ id: courses.id, ready: syllabuses.courseId, kind: generationJobs.kind, status: generationJobs.status, stage: generationJobs.stage, tries: generationJobs.tries })
+    .from(courses)
+    .leftJoin(generationJobs, eq(generationJobs.courseId, courses.id))
+    .leftJoin(syllabuses, eq(syllabuses.courseId, courses.id))
+    .where(inArray(courses.id, ids));
+  for (const { id, ready, kind, status, stage, tries } of rows) {
+    const busy = status === 'queued' || status === 'running';
+    // Like the syllabus screen: a change that's still being made doesn't hide the syllabus, but building a new one does.
+    if (busy && (kind === 'syllabus' || !ready)) statuses.set(id, { state: 'building', stage: status === 'running' ? stage : null, again: (tries ?? 0) > (status === 'running' ? 1 : 0) });
+    else if (ready) statuses.set(id, { state: 'ready' });
+    else if (status === 'failed') statuses.set(id, { state: 'failed' });
+  }
   return statuses;
 };
 

@@ -6,6 +6,7 @@ import { EmptyCourses } from '@/components/empty-courses';
 import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { StartCourse } from '@/components/start-course';
+import { KeepRefreshing } from '@/components/syllabus/keep-refreshing';
 import { getCourses } from '@/db/courses';
 import { getDrafts } from '@/db/drafts';
 import { getSyllabusStatuses } from '@/db/syllabuses';
@@ -17,9 +18,12 @@ const HomePage = async () => {
   const [courses, drafts] = await Promise.all([getCourses(), getDrafts()]);
   const statuses = await getSyllabusStatuses(drafts);
 
+  const isBuilding = [...statuses.values()].some((status) => status.state === 'building');
+
   // The same wrapper around both versions, so it stays when the last course is deleted.
   return (
     <DeleteCourse remove={removeCourse}>
+      {isBuilding && <KeepRefreshing every={2000} />}
       {courses.length + drafts.length === 0 ? (
         <Panel>
           <PageHeader title={t('title')} description={t('description')} />
