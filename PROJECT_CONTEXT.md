@@ -112,14 +112,15 @@ Untested work is always reported as untested. If something looks risky before th
 
 ### Agents (approved 2026-12-17)
 
-Three reusable agents in `.claude/agents/`. The main Claude session is the lead.
+Four reusable agents in `.claude/agents/`. The main Claude session is the lead.
 
 | | Owns |
 |---|---|
 | `ai-engineer` | `src/ai`, `src/worker`, `quality-test`, the fake Gemini |
 | `app-developer` | `src/app`, `src/components`, queries in `src/db`, `messages`, browser tests |
 | `code-reviewer` | Nothing. Read-only tools |
-| Lead | Plans, `src/core`, tables and migrations, packages, this file, merging the work, running browser tests |
+| `test-runner` | Nothing. Runs the tests when the user asks for them, with the fake Gemini only |
+| Lead | Plans, `src/core`, tables and migrations, packages, this file, merging the work |
 
 - **Everything that involves Gemini belongs to `ai-engineer`, including safety checks in other features (confirmed by the user 2026-12-17).** `app-developer` does the database, the screens and everything else. A feature that needs both is split into two tasks, done one after the other (see below).
 - **Two lanes (user's rule, 2026-12-17):** one for `app-developer` and one for `ai-engineer`. Each has its own git worktree and one open branch from `main`. AI branches start with `ai-`, such as `ai-lessons`.
@@ -127,6 +128,7 @@ Three reusable agents in `.claude/agents/`. The main Claude session is the lead.
   1. `ai-engineer` completes the AI part in its own branch, and the user merges it. Nothing in the app uses it yet.
   2. Only then does `app-developer` start the integration, in a new branch from the updated `main`, using the finished AI code. Meanwhile it can work only on things that don't depend on that AI part.
 - The lead plans the split, and prepares shared types and tables before the first task.
+- **The lead stays available (user's rule, 2026-12-18).** Tests and other long work run with an agent in the background, so the user can always send a message.
 - One owner for each file. An agent that needs another's file reports to the lead. Work that can't be split goes to one agent.
 - **Real Gemini (firm rule from the user):** every test with the real Gemini needs the user's permission first, with the number of daily requests it will use. Tests with the fake one don't. `.claude/hooks/real-gemini.mjs` makes Claude Code ask for `ai-engineer`, and `GEMINI_BUDGET` stops a script at the approved number. The lead follows the same rule.
 - **Speed:** tests run once for each feature area, when the user asks (see the feature workflow). Small fixes don't need an agent.
@@ -141,6 +143,18 @@ Build order (approved 2026-12-16):
 3. Database: courses, lessons and progress. PostgreSQL in Docker. Branch `database`: merged. Branch `progress` (saved answers, finished lessons, real progress): merged. Step 3 is done
 4. Creating a course, in two branches (approved 2026-12-16). `onboarding`: questions and summary, merged. `onboarding-fixes`: bugs found by the first subagent review. Then `syllabus`: building, reviewing, editing and approving it, with a small background worker brought forward from step 5. Lessons stay unwritten until step 5
 5. Real generation with the background worker
+
+**Order of the next branches (approved 2026-12-17 and 2026-12-18):** `feedback` (four choices after a lesson), `practice` (two new exercise types: put in order by clicking, and choose all that apply), `ai-lessons`, `lessons` (shows the generated lessons), `final-project`. `ai-lessons` starts after `practice` is merged, so Gemini writes all the exercise types from the start.
+
+**Plan for `ai-lessons` (approved 2026-12-18):**
+
+- For each lesson: check the answers and syllabus, plan and run the search, check the search results, write the lesson with Hydrogen, check the lesson. About 1 Hydrogen and 5 Flash-Lite requests, without retries.
+- **Feedback adapts the next lessons.** The choices on earlier lessons go into the request that writes a lesson, so they cost no extra request. Too easy: faster and harder. Just right: the same level. Too hard: smaller steps and more practice. Unclear: explained differently, with more examples and a short review. It changes only lessons that aren't written yet, and how they teach. Changing the syllabus still needs the learner's approval.
+- When Hydrogen runs out, writing pauses, and the learner can wait or choose the simpler model. It never switches by itself.
+- Lessons use up to 15 of the 20 daily Hydrogen requests. 5 are kept for new syllabuses.
+- Videos are found with Tavily, and checked with YouTube to make sure they still exist.
+- The safety check for project text is part of this branch.
+- In `lessons`, once this works, a line under the feedback question explains it: "זה יעזור להתאים את השיעורים הבאים".
 
 ---
 
