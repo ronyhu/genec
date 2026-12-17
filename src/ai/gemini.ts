@@ -1,6 +1,7 @@
 // The only file that talks to Gemini. Replacing the provider means replacing this file.
 import { z } from 'zod';
 import { spendRequest } from './budget';
+import { isPrompt, type Prompt } from './prompt';
 
 // Tests point GEMINI_URL at a small local server with prepared replies, so they never use the real service.
 const url = () => process.env.GEMINI_URL ?? 'https://generativelanguage.googleapis.com';
@@ -20,16 +21,60 @@ export class GeminiBlocked extends Error {}
 // The free daily limit is used up. It resets at midnight Pacific time.
 export class GeminiDailyLimit extends Error {}
 
-// Sends a prompt and returns an answer in the given shape.
-// Gemini is often overloaded for a few seconds, so it tries again, up to `tries` times.
-export const askGemini = async <Shape extends z.ZodType>({ model, prompt, shape, tries, timeout, temperature }: {
+// Every request needs a passed safety check first, without exception (the user's rule). This is the proof of one, and
+// it's tied to the exact texts that were checked. The class isn't exported, so only a real check can create it.
+class PassedCheck {
+  readonly #texts: ReadonlySet<string>;
+  constructor(texts: readonly string[]) {
+    this.#texts = new Set(texts);
+  }
+  // Static, so an object that only looks like a proof can't bring its own answer.
+  static covers(check: unknown, text: string) {
+    return PassedCheck.isReal(check) && check.#texts.has(text);
+  }
+  static isReal(check: unknown): check is PassedCheck {
+    return typeof check === 'object' && check !== null && #texts in check;
+  }
+}
+export type Passed = PassedCheck;
+
+// A mistake in our code, not something that passes by itself.
+export class UncheckedContent extends Error {}
+
+type Request<Shape extends z.ZodType> = {
   model: string;
-  prompt: string;
+  prompt: Prompt;
   shape: Shape;
   tries: number;
   timeout: number; // milliseconds for each try
   temperature?: number; // 0 gives the most consistent answers
-}): Promise<z.infer<Shape>> => {
+};
+
+// Only a prompt made by prompt.ts says truthfully what's in it.
+const requirePrompt = (prompt: Prompt) => {
+  if (!isPrompt(prompt)) throw new UncheckedContent('Not sent: this prompt was not made by prompt.ts.');
+};
+
+// For everything except the safety checks. `passed`: the checks that cover the content of the prompt.
+export const askGemini = async <Shape extends z.ZodType>({ passed, ...request }: Request<Shape> & { passed: Passed[] }): Promise<z.infer<Shape>> => {
+  requirePrompt(request.prompt);
+  const missing = request.prompt.contents.filter((text) => !passed.some((check) => PassedCheck.covers(check, text)));
+  if (!passed.some((check) => PassedCheck.isReal(check)) || missing.length > 0) throw new UncheckedContent(`Not sent to ${request.model}: ${missing.length} texts didn't pass a safety check.`);
+  return send(request);
+};
+
+// Only for safety.ts, and a test makes sure of it. This is the one request that needs no earlier check, because it is the check.
+// `judged` is the part of the prompt that the reply is about, and the proof covers only that. Null means that it didn't pass.
+export const askSafety = async <Shape extends z.ZodType>({ isSafe, judged, ...request }: Request<Shape> & { judged: Prompt; isSafe: (reply: z.infer<Shape>) => boolean }): Promise<Passed | null> => {
+  requirePrompt(request.prompt);
+  requirePrompt(judged);
+  if (!request.prompt.text.includes(judged.text)) throw new UncheckedContent('Not sent: the judged text is not in the prompt.');
+  return isSafe(await send(request)) === true ? new PassedCheck(judged.contents) : null;
+};
+
+// Sends a prompt and returns an answer in the given shape.
+// Gemini is often overloaded for a few seconds, so it tries again, up to `tries` times.
+const send = async <Shape extends z.ZodType>({ model, prompt, shape, tries, timeout, temperature }: Request<Shape>): Promise<z.infer<Shape>> => {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) throw new Error('GEMINI_API_KEY is missing in .env.local.');
   for (let attempt = 1; ; attempt++) {
@@ -40,7 +85,7 @@ export const askGemini = async <Shape extends z.ZodType>({ model, prompt, shape,
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
           safetySettings,
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          contents: [{ role: 'user', parts: [{ text: prompt.text }] }],
           generationConfig: { temperature, responseMimeType: 'application/json', responseJsonSchema: z.toJSONSchema(shape, { io: 'input' }) },
         }),
         signal: AbortSignal.timeout(timeout),

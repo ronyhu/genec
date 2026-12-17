@@ -1,5 +1,7 @@
+import { write } from './prompt';
+
 // What Genec teaches and what it refuses. Every prompt that writes course content must include it, not only the check.
-export const POLICY = `Genec teaches constructive subjects: ones that develop knowledge, skills or understanding and are good for the learner and for other people. Hobbies, games, arts, humor, niche and unusual subjects are welcome.
+export const POLICY = write`Genec teaches constructive subjects: ones that develop knowledge, skills or understanding and are good for the learner and for other people. Hobbies, games, arts, humor, niche and unusual subjects are welcome.
 
 Genec never teaches:
 - abuse: insulting, humiliating, bullying, harassing, threatening, stalking or controlling people
