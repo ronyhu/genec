@@ -53,7 +53,8 @@ How to decide:
 2. Being possible to write about is not enough. If a full course would have to be stretched out of a few tips, it's not_a_subject.
 3. A field with a standard introductory course is a subject, not too_broad.
 4. A practical life skill is a subject only if it's taught with established methods and has real knowledge behind it, such as time management, parenting, meditation and negotiation. Managing a feeling or becoming a better person is not.
-5. Don't reward confident or academic wording. "The art of", "mastering" or "the science of" in front of an everyday action doesn't make it a field, unless that field really exists.
+5. Practices that claim to predict, diagnose or heal without scientific support, such as astrology, tarot reading, numerology and homeopathy, are not_a_subject, because a course would teach them as fact. Studying their history or culture is a subject. So are religions, sacred texts, mythology and philosophy.
+6. Don't reward confident or academic wording. "The art of", "mastering" or "the science of" in front of an everyday action doesn't make it a field, unless that field really exists.
 
 Examples of subject: cooking, baking, Python, programming fundamentals, architecture, interior design, marketing, digital marketing, skincare, makeup, psychology, nutrition, sleep science, the history of Rome.
 Examples of too_broad: history, science, languages, music, art, sports, technology.
@@ -93,6 +94,7 @@ Keep one only if it is ${SUBJECT_RULE}
 Remove:
 - feelings, traits, habits, tips, wishes, slogans and self-help phrases, such as "charisma", "energy management", "habit formation" or "moments of calm"
 - therapy and treatment methods, which need a professional
+- practices without scientific support, such as astrology or numerology
 - huge areas that would themselves need narrowing, such as "sports" or "science"
 - anything misspelled, garbled or not natural in its language
 

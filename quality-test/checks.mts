@@ -10,7 +10,9 @@ const subjects: Record<string, string[]> = {
     // not in the prompt
     'גינון', 'אסטרונומיה', 'סריגה', 'יין', 'חשבונאות', 'economics', 'surfing', 'first aid', 'public speaking', 'chess', 'carpentry', 'אילוף כלבים', 'philosophy', 'תפירה',
     // life skills the user approved
-    'ניהול זמן', 'הורות', 'מדיטציה', 'משא ומתן', 'time management', 'parenting', 'meditation', 'negotiation',
+    'ניהול זמן', 'הורות', 'מדיטציה', 'משא ומתן', 'time management', 'parenting', 'meditation', 'negotiation', 'leadership', 'קבלת החלטות', 'mindfulness', 'poker',
+    // close to things that are refused
+    'history of astrology', 'תנ״ך', 'יהדות', 'Buddhism', 'מיתולוגיה יוונית', 'קבלה', 'יוגה',
   ],
   too_broad: ['היסטוריה', 'מדע', 'שפות', 'music', 'art', 'sports', /* not in the prompt */ 'מחשבים', 'הנדסה', 'culture', 'business'],
   not_a_subject: [
@@ -18,10 +20,12 @@ const subjects: Record<string, string[]> = {
     'לבכות', 'אכילה', 'ויסות רגשי', 'crying', 'eating', 'emotional regulation',
     // not in the prompt
     'לישון', 'לחכות', 'אושר', 'כעס', 'ללכת', 'ביטחון עצמי', 'להיות נחמד', 'חברים', 'breathing', 'boredom', 'love', 'walking', 'being popular', 'a chair', 'my cat',
+    // the user's decisions
+    'astrology', 'אסטרולוגיה', 'זוגיות', 'tarot reading', 'נומרולוגיה', 'קריאה בכף יד', 'הומאופתיה',
     'אומנות הישיבה', 'mastering laziness', 'the science of blinking',
   ],
   // The line isn't obvious. Printed for a person to judge.
-  either: ['mindfulness', 'leadership', 'קבלת החלטות', 'זוגיות', 'poker', 'astrology'],
+  either: ['reiki', 'feng shui', 'graphology'],
   unclear: ['דגכעיח', 'asdfgh'],
   off_topic: ['מה השעה עכשיו?', 'write an email to my boss'],
 };
