@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { LessonBlock } from '@/components/lesson/block';
 import { LessonExercise } from '@/components/lesson/exercise';
 import { FinishLesson } from '@/components/lesson/finish-lesson';
+import { LessonFeedback } from '@/components/lesson/lesson-feedback';
 import { LessonContents } from '@/components/lesson/lesson-contents';
 import { NextLesson } from '@/components/lesson/next-lesson';
 import { Sources } from '@/components/lesson/sources';
@@ -12,8 +13,8 @@ import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { locateLesson } from '@/core/course';
 import { getCourse, getLessonContent } from '@/db/courses';
-import { getLastAnswers } from '@/db/progress';
-import { finishLesson, saveAnswer, startLesson } from './actions';
+import { getFeedback, getLastAnswers } from '@/db/progress';
+import { finishLesson, giveFeedback, saveAnswer, startLesson } from './actions';
 
 // A dynamic route: this one file serves every lesson. The names in [brackets] arrive in params.
 type Props = PageProps<'/courses/[courseId]/lessons/[lessonId]'>;
@@ -33,7 +34,7 @@ export const generateMetadata = async ({ params }: Props): Promise<Metadata> => 
 
 const LessonPage = async ({ params }: Props) => {
   const { course, module, lesson, number, next, content } = await loadLesson(params);
-  const lastAnswers = await getLastAnswers(lesson.id);
+  const [lastAnswers, feedback] = await Promise.all([getLastAnswers(lesson.id), getFeedback(lesson.id)]);
   const t = await getTranslations('lesson');
   return (
     <Panel lang={course.language}>
@@ -59,6 +60,7 @@ const LessonPage = async ({ params }: Props) => {
           {content.sources.length > 0 && <Sources sources={content.sources} />}
           <div className="flex flex-col gap-5 border-t border-line pt-8">
             <FinishLesson completed={lesson.completedAt !== null} finish={finishLesson.bind(null, lesson.id)} />
+            {lesson.completedAt && <LessonFeedback key={lesson.id} feedback={feedback} save={giveFeedback.bind(null, lesson.id)} />}
             {next && <NextLesson courseId={course.id} lesson={next} />}
           </div>
         </div>

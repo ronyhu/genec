@@ -1,6 +1,7 @@
 // The tables. After a change here, run `npm run db:generate` to create a migration, and commit both.
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { FEEDBACK } from '../core/feedback';
 import type { TailoredQuestion } from '../core/onboarding';
 import type { Syllabus } from '../core/syllabus';
 
@@ -120,6 +121,7 @@ export const lessonProgress = pgTable('lesson_progress', {
   lessonId: uuid('lesson_id').notNull().references(() => lessons.id, { onDelete: 'cascade' }),
   startedAt: timestamptz('started_at').notNull().defaultNow(),
   completedAt: timestamptz('completed_at'),
+  feedback: text('feedback', { enum: FEEDBACK }), // null until the learner chooses
 }, (table) => [unique().on(table.userId, table.lessonId), index().on(table.lessonId)]);
 
 export const exerciseAttempts = pgTable('exercise_attempts', {

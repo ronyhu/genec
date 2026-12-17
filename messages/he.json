@@ -43,6 +43,7 @@
     "unfinish": "לסמן כלא הושלם",
     "notSaved": "לא הצלחנו לשמור את התשובה. לחצו עליה שוב.",
     "changeNotSaved": "לא הצלחנו לשמור את השינוי. נסו שוב בעוד רגע.",
+    "feedback": {"question": "איך היה השיעור? (לא חובה)", "too_easy": "קל מדי", "just_right": "בדיוק מתאים", "too_hard": "קשה מדי", "unclear": "לא ברור"},
     "outline": "תוכן הקורס",
     "position": "שיעור {number} מתוך {total}",
     "planned": "עוד לא נכתב",
