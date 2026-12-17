@@ -228,7 +228,7 @@ Target: about 6-8 questions, mostly selectable answers with room for free text.
 
 - The question list and the rules for valid answers are in `src/core/onboarding.ts`. Moving a question means moving its key in one list.
 - `courses.status` is `onboarding` until the syllabus is approved. Every answer is a row in `course_answers`, which replaces the planned `tailored_answers` table and the separate level, time and style columns.
-- Unfinished courses appear first on Home and can be deleted from the onboarding menu.
+- Unfinished courses appear first on Home and can be deleted from the onboarding menu or their card.
 - Typed text is checked by Gemini before it's saved. Off-topic and unclear answers are explained and never saved. The subject always needs a successful check. For later answers, if only the quality check fails, the text is accepted as long as the safety check passed.
 - **What counts as a course subject (firm requirement from the user, 2026-12-16):** an established field of knowledge or skill with enough depth for a structured course. Valid: cooking, baking, Python, programming fundamentals, architecture, interior design, marketing, digital marketing, skincare, makeup. Not valid: crying, eating, insulting others, emotional regulation, and other actions, feelings, behaviors or vague ideas. The field that studies such a thing can be valid.
 - Time management, parenting, meditation and negotiation are valid (user's decision), as skills with established methods. Their courses must teach real knowledge with practical value, not general self-help tips. The syllabus and lesson prompts must say so.
@@ -425,7 +425,7 @@ The user chooses a mode for each course. **In both modes, the full syllabus is v
 - **New block types must not need a refactor (user's requirement).** A type is one schema in `src/core/lessons/blocks.ts` and one component in `src/components/lesson/block.tsx`; TypeScript fails until both exist. A saved block that can't be read shows a note instead of breaking the lesson. Changing the shape of an existing type needs a migration, so prefer new optional fields.
 - Exercises stay separate from blocks, because attempts link to them, and follow the same pattern. Built so far: multiple choice.
 - Text inside blocks supports only `code`, **bold** and paragraphs.
-- **Deleting a course permanently deletes all its data**, after confirmation. There is no archive option for now. The delete menu on the course card is not designed yet.
+- **Deleting a course permanently deletes all its data**, after confirmation. There is no archive option for now. Built 2026-12-17: a "more" button on every card on Home opens the menu. The confirmation names the course and starts on "keep". Its look is waiting for the user's approval.
 
 ### Course generation
 
