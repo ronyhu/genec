@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { sql } from 'drizzle-orm';
 import { connect } from '../src/db/client';
 import { users } from '../src/db/schema';
 import { TEST_DATABASE_URL } from './database';
@@ -64,4 +65,35 @@ test('the subject box sits at the bottom of the window', async ({ page }) => {
   const box = (await page.getByLabel('נושא הקורס').boundingBox())!;
   expect(box.y + box.height).toBeGreaterThan(840);
   expect(box.y + box.height).toBeLessThanOrEqual(900);
+});
+
+// A language without texts makes the root layout fail, like a database that isn't running, but without stopping it.
+// In this file because it breaks every page, and nothing else runs at the same time.
+const breakEveryPage = () => db.update(users).set({ locale: sql`'xx'` });
+
+test('when nothing can be loaded, the error page is in Hebrew and trying again works', async ({ page }) => {
+  await breakEveryPage();
+  await page.goto('/');
+  const title = page.getByRole('heading', { name: 'משהו השתבש' });
+  await expect(title).toBeFocused();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('link', { name: 'לכל הקורסים' })).toHaveAttribute('href', '/');
+  await page.getByRole('button', { name: 'לנסות שוב' }).click();
+  await expect(title).toBeFocused(); // still broken, so it stays
+  await db.update(users).set({ locale: 'en', theme: 'dark' });
+  await page.getByRole('button', { name: 'לנסות שוב' }).click();
+  await expect(page.getByRole('heading', { name: 'What would you like to learn?' })).toBeFocused();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('an error on an open page keeps its language and theme', async ({ page }) => {
+  await db.update(users).set({ locale: 'en', theme: 'dark' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await breakEveryPage();
+  await page.getByRole('button', { name: 'Light' }).click(); // loads the whole page again, with the layout
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });

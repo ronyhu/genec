@@ -11,7 +11,7 @@ const loadCourses = async (courseId?: string): Promise<Course[]> => {
   const db = getDatabase();
   const user = await getCurrentUser();
   const rows = await db
-    .select({ course: courses, project: { title: projects.title, brief: projects.brief } })
+    .select({ course: { id: courses.id, title: courses.title, language: courses.language }, project: { title: projects.title, brief: projects.brief } })
     .from(courses)
     .leftJoin(projects, eq(projects.courseId, courses.id))
     .where(and(eq(courses.userId, user.id), eq(courses.status, 'active'), courseId ? eq(courses.id, courseId) : undefined))
@@ -60,6 +60,18 @@ export const deleteCourse = async (courseId: string) => {
   if (!isId(courseId)) return;
   const user = await getCurrentUser();
   await getDatabase().delete(courses).where(and(eq(courses.id, courseId), eq(courses.userId, user.id), eq(courses.status, 'active')));
+};
+
+// What the learner typed in onboarding. Only the course page shows it, so the cards on Home don't load it.
+// Null when there's none, or when the course isn't the user's.
+export const getCourseGoal = async (courseId: string) => {
+  if (!isId(courseId)) return null;
+  const user = await getCurrentUser();
+  const [course] = await getDatabase()
+    .select({ goal: courses.goal })
+    .from(courses)
+    .where(and(eq(courses.id, courseId), eq(courses.userId, user.id), eq(courses.status, 'active')));
+  return course?.goal ?? null;
 };
 
 export const toExercise = ({ id, type, content }: typeof exercises.$inferSelect) => ({ ...content, id, type });

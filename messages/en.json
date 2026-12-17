@@ -25,6 +25,7 @@
     "ideas": { "python": "Python", "architecture": "Introduction to architecture", "stocks": "The stock market", "photography": "Photography" }
   },
   "course": {
+    "goal": "Your goal",
     "notWritten": "The lessons aren't written yet. That comes in the next step.",
     "continue": "Continue: <title>_</title>",
     "progress": "{completed} of {total, plural, one {# lesson} other {# lessons}} completed",
@@ -41,6 +42,7 @@
     "finished": "Lesson completed",
     "unfinish": "Mark as not finished",
     "notSaved": "We couldn't save your answer. Click it again.",
+    "changeNotSaved": "We couldn't save this change. Try again in a moment.",
     "outline": "Course content",
     "position": "Lesson {number} of {total}",
     "planned": "Not written yet",
@@ -86,6 +88,13 @@
     "general": {"knowledge": "What do you already know about {subject}?", "knowledgeHint": "This way we won't repeat things you already know.", "focus": "What interests you most about {subject}?", "focusHint": "The course will focus on what you write."},
     "summary": {"title": "Did we get this right?", "text": "We'll suggest a syllabus based on these answers. You can change any of them.", "edit": "Edit", "empty": "Not specified", "subjectFixed": "Can't be changed", "open": "Open the syllabus", "build": "Build my syllabus", "rebuild": "Build a new one", "rebuildHint": "A new syllabus uses the answers above and replaces the current one. You can undo that."},
     "discard": {"button": "Delete course", "title": "Delete this new course?", "text": "Your answers will be deleted and can't be restored.", "confirm": "Delete", "cancel": "Keep it"}
+  },
+  "error": {
+    "title": "Something went wrong",
+    "text": "Everything that was already saved is still there, but your last action may not have been saved, so it's worth checking. Try again, and if that doesn't help, come back in a few minutes.",
+    "retry": "Try again",
+    "retrying": "One moment…",
+    "home": "All courses"
   },
   "notFound": {
     "title": "We couldn't find this page",

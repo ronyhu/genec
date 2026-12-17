@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { ProgressBar } from '@/components/progress-bar';
 import { countLessons, countReadyLessons, courseProgress, suggestLesson } from '@/core/course';
-import { getCourse } from '@/db/courses';
+import { getCourse, getCourseGoal } from '@/db/courses';
 
 type Props = PageProps<'/courses/[courseId]'>;
 
@@ -18,6 +18,7 @@ export const generateMetadata = async ({ params }: Props): Promise<Metadata> => 
 
 const CoursePage = async ({ params }: Props) => {
   const course = await loadCourse(params);
+  const goal = await getCourseGoal(course.id);
   const t = await getTranslations();
   const suggestion = suggestLesson(course);
   const progress = courseProgress(course);
@@ -44,6 +45,14 @@ const CoursePage = async ({ params }: Props) => {
           <p className="mb-4 text-[15px] font-semibold text-success lg:mb-0"><bdi>{t(progress.completed === progress.total ? 'course.finished' : 'course.caughtUp')}</bdi></p>
         )}
       </PageHeader>
+      {goal && (
+        // Below the header, so a long goal never pushes the main button down.
+        <div className="flex max-w-176 flex-col gap-0.5 px-4 pt-6 sm:px-6 lg:px-8 lg:pt-7">
+          <p className="text-sm text-muted"><bdi>{t('course.goal')}</bdi></p>
+          {/* Aligned by its own language, but only as wide as its text, so a short one stays next to the label. */}
+          <p dir="auto" className="max-w-full self-start text-[15px] leading-relaxed text-pretty wrap-anywhere">{goal}</p>
+        </div>
+      )}
       <ol className="flex flex-col px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {course.modules.map((module, index) => (
           <CourseModule

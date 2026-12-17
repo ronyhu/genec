@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { connect } from '../src/db/client';
 import { LOCAL_USER_ID } from '../src/db/local-user';
-import { courses, exerciseAttempts, exercises, lessonProgress, lessons, modules, projects, sources } from '../src/db/schema';
-import { TEST_DATABASE_URL } from './database';
+import { sampleId } from '../src/db/samples/id';
+import { courses, exerciseAttempts, exercises, lessonProgress, lessons, modules, projects, sources, users } from '../src/db/schema';
+import { coursePath, TEST_DATABASE_URL } from './database';
 
 test('deleting a course deletes everything that belongs to it', async () => {
   const db = connect(TEST_DATABASE_URL);
@@ -32,4 +33,21 @@ test('deleting a course deletes everything that belongs to it', async () => {
     if (error.constructor.name !== 'TransactionRollbackError') throw error;
   });
   await db.$client.end();
+});
+
+// The page stops at getCourse, so this doesn't test the check in getCourseGoal, which can't run outside a request.
+// In this file because the test above counts the courses, and tests in one file don't overlap.
+test('the page of a course that belongs to someone else is not found', async ({ page }) => {
+  const db = connect(TEST_DATABASE_URL);
+  const id = sampleId('someone-else');
+  const [other] = await db.insert(users).values({}).returning();
+  try {
+    await db.insert(courses).values({ id, userId: other.id, title: 'קורס פרטי', subject: 'S', goal: 'מטרה פרטית', language: 'he' });
+    expect((await page.goto(coursePath('someone-else')))?.status()).toBe(404);
+    await expect(page.getByRole('heading', { name: 'לא מצאנו את הדף הזה' })).toBeVisible();
+    expect(await page.content()).not.toContain('מטרה פרטית'); // nothing of it reaches the browser
+  } finally {
+    await db.delete(users).where(eq(users.id, other.id)); // deletes the course too
+    await db.$client.end();
+  }
 });

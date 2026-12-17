@@ -52,3 +52,30 @@ test('you are told when an answer could not be saved', async ({ page }) => {
   await question.getByRole('button', { name: /להפחית את משקל/ }).click();
   await expect(question.getByRole('alert')).toHaveText('לא הצלחנו לשמור את התשובה. לחצו עליה שוב.');
 });
+
+test('you are told when finishing a lesson, or undoing it, could not be saved', async ({ page }) => {
+  const failSaving = () => page.route('**/*', (route) => (route.request().method() === 'POST' ? route.abort() : route.continue()));
+  const finish = page.getByRole('button', { name: 'לסיים את השיעור' });
+  const undo = page.getByRole('button', { name: 'לסמן כלא הושלם' });
+  const problem = page.getByRole('alert').filter({ hasText: 'לא הצלחנו לשמור את השינוי' });
+  await page.goto(LESSON);
+  await page.waitForLoadState('networkidle');
+
+  await failSaving();
+  await finish.click();
+  await expect(problem).toBeVisible();
+  await expect(finish).toBeVisible(); // the lesson stays, still unfinished
+  await page.unrouteAll();
+  await finish.click();
+  await expect(page.getByText('השיעור הושלם')).toBeVisible();
+  await expect(problem).toHaveCount(0);
+
+  await failSaving();
+  await undo.click();
+  await expect(problem).toBeVisible();
+  await expect(page.getByText('השיעור הושלם')).toBeVisible();
+  await page.unrouteAll();
+  await undo.click();
+  await expect(finish).toBeVisible();
+  await expect(problem).toHaveCount(0);
+});
