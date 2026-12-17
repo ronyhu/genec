@@ -17,7 +17,7 @@ Don't change anything else, unless the brief gives you the file. `src/core/`, `s
 
 ## Rules the app must keep
 - Every query and action checks whose course it is. Never trust what the browser sends.
-- Anything a learner types goes through `cleanText` and the safety checks before it's saved. Never skip or weaken a check.
+- Anything a learner types goes through `cleanText` and the safety checks before it's saved. Never skip or weaken a check. No request to Gemini may be sent before the safety check of its content passed, also not at the same time.
 - Waiting for AI never blocks the page. Use short calls or refreshing, as the syllabus screen does.
 - Changes that can overlap lock the course row. Nothing the learner did is lost silently.
 - Deleting is permanent, so it always asks first.
@@ -28,7 +28,7 @@ Don't change anything else, unless the brief gives you the file. `src/core/`, `s
 - Arrow functions always. Simple code, with short comments that explain why.
 - Write a browser test for each behavior that matters. Check types, lint and unit tests for what you changed. Don't run the browser tests, the app or migrations: they share one port and database, so the lead runs them.
 - Never use the real Gemini, and never open `.env.local`.
-- Commit your work in your copy, with clear messages that end with the attribution lines from your instructions, if there are any. Never push, merge or switch branches.
+- Each mission has its own branch, created in your copy as the brief says. First leave your work uncommitted and report. When the lead tells you that the code review and the browser tests passed, commit it and push only that branch. The user allowed this on 2026-12-17. Never commit before that, and never merge or push to `main`.
 
 ## Report
-What you changed and why, the commit, what you tested, which browser tests the lead should run, decisions for the user, and anything you need from the lead or the AI engineer.
+What you changed and why, the changed files, what you tested, which browser tests the lead should run, decisions for the user, and anything you need from the lead or the AI engineer.

@@ -95,7 +95,7 @@ All screens are mocked up in this design ("All screens" page on the canvas). The
 - `main` always stays in a working state. After the first commit, nothing is committed directly to it.
 - Each piece of work gets its own branch from `main`, such as `lesson-screen`, after the user approves the plan.
 - Small commits with clear messages. `npm run check` (types, lint, unit tests, browser tests) passes before each commit.
-- Claude commits and pushes to work branches. The user reviews each pull request and merges it.
+- **Claude asks before every commit and push (changed by the user 2026-12-17).** This includes the agents, with one exception: `app-developer` may commit and push the branch of its own mission, after `code-reviewer` checked it and the tests passed. One mission is one branch. The user tries it, merges it and says when to start the next one. Claude also says when it creates a branch, and why. The user reviews each pull request and merges it.
 - No `develop` or release branches. Automatic tests on GitHub can come later.
 
 ### Agents (approved 2026-12-17)
@@ -109,6 +109,7 @@ Three reusable agents in `.claude/agents/`. The main Claude session is the lead.
 | `code-reviewer` | Nothing. Read-only tools |
 | Lead | Plans, `src/core`, tables and migrations, packages, this file, merging the work, running browser tests |
 
+- **Everything that involves Gemini belongs to `ai-engineer`, including safety checks in other features (confirmed by the user 2026-12-17).** `app-developer` does the database, the screens and everything else. A feature that needs both is split between them.
 - **Flow:** the user approves a plan, the lead commits the shared types and tables, the builders work in parallel in their own git worktrees, the lead connects and tests, the reviewer checks risky code, the user tries it and merges.
 - One owner for each file. An agent that needs another's file reports to the lead. Work that can't be split goes to one agent.
 - **Real Gemini (firm rule from the user):** every test with the real Gemini needs the user's permission first, with the number of daily requests it will use. Tests with the fake one don't. `.claude/hooks/real-gemini.mjs` makes Claude Code ask for `ai-engineer`, and `GEMINI_BUDGET` stops a script at the approved number. The lead follows the same rule.
@@ -245,6 +246,14 @@ Target: about 6-8 questions, mostly selectable answers with room for free text.
 
 Self-rated levels are unreliable, so onboarding also asks about concrete experience.
 
+**Every request to Gemini goes through a safety check, without exception (firm rule from the user, 2026-12-17).** This covers every type of content and every operation, including project text and every save.
+
+- The safety check runs first and must pass before any other request with that content is sent. It isn't enough that both run at the same time and the result is thrown away.
+- If the check can't run, the other request isn't sent and nothing is saved.
+- The safety check itself is the only request sent without an earlier check, because it is the check.
+- Text that AI wrote counts too, both before it's shown and before it's sent in another request.
+- **Not fully met yet (found in the code on 2026-12-17):** the checks for clarity and focus are sent together with the safety check (new subject, answers, added lessons, requested changes), and so are the two checks on approval. The tailored questions are written from saved answers without a new check, and shown without one. Suggested subjects are sent to a second check without a safety check.
+
 **What Genec may teach (firm product and safety requirement from the user, 2026-12-16):** only constructive subjects that build knowledge or skills and help people grow. Never insults, bullying, harm, crime, deception, sexual content, self-harm or worthless subjects. Serious study of difficult subjects is allowed when the purpose is to understand, prevent, protect or heal.
 
 - The policy is one text, `src/ai/policy.ts`. Every prompt that writes course content must include it.
@@ -282,7 +291,7 @@ Self-rated levels are unreliable, so onboarding also asks about concrete experie
 - Changing an answer cancels a syllabus that's being built. An existing one stays, and can be built again and undone.
 - Temporary failures are tried 3 times. At the daily limit, "try again" is disabled until the reset.
 - **Busy Gemini (2026-12-17):** on that day the simpler model answered 503 to most requests for a syllabus. The worker now tries up to 10 times with growing waits (30 seconds, 2 minutes, then 5), with up to 3 writing requests each time. The better model gets 4 tries of one writing request, because of its 20 a day. The numbers are in `src/db/jobs.ts` and `src/ai/syllabus.ts`.
-- **Between tries nothing may look stopped (user's requirement).** The step and the bar keep their place and keep moving, on the syllabus screen and on Home, with a note that it's taking longer than usual and when the next try is. Giving up looks different and has buttons. Every failed request is logged with its model.
+- **Between tries nothing may look stopped (user's requirement).** The step and the bar keep their place and keep moving, on the syllabus screen and on Home, with a note that it's still being worked on and that the learner doesn't need to do anything. It stays the same between tries and during them, and Gemini is mentioned only in a small line. Really stopping looks different: giving up and the daily limit have their own title, the hour to come back, and buttons. If nobody worked on it for 10 minutes, it says that the work is paused and goes on by itself. Every failed request is logged with its model.
 - Interface text inside `<bdi>` that can start with a Latin word, such as "Gemini", needs an explicit `dir`. Otherwise Hebrew sentences come out in the wrong order.
 - **Approval judges exactly what will be created**, with all the learner's texts, and only the version on the screen can be approved or undone (`syllabuses.version`).
 - A syllabus that was written but not reviewed yet is kept in `generation_jobs.result`, never shown, so a failed review doesn't cost another Hydrogen request.
