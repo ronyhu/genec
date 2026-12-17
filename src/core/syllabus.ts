@@ -80,7 +80,7 @@ export const applyEdit = (syllabus: Syllabus, edit: SyllabusEdit): Syllabus | nu
   };
 };
 
-const countAll = (syllabus: Syllabus) => syllabus.modules.reduce((sum, module) => sum + module.lessons.length, 0);
+export const countAll = (syllabus: Syllabus) => syllabus.modules.reduce((sum, module) => sum + module.lessons.length, 0);
 
 // What the course will contain: without lessons the learner already knows, and without modules left empty.
 export const chosenModules = (syllabus: Syllabus) =>

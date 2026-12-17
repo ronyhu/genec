@@ -3,14 +3,14 @@ import { checkSafety, isWritingAllowed } from '@/ai/safety';
 import { changeSyllabus, outlineText, writeSyllabus } from '@/ai/syllabus';
 import { typedTexts } from '@/core/onboarding';
 import { findChanges, typedTitles } from '@/core/syllabus';
-import { failJob, finishJob, loadJobCourse, setStage, tryLater, type Job } from '@/db/jobs';
+import { failJob, finishJob, keepResult, loadJobCourse, setStage, tryLater, type Job } from '@/db/jobs';
 
 // Each step first checks that the job is still wanted. Changing an answer or deleting the course cancels it.
 export const runJob = async (job: Job) => {
   try {
     const course = await loadJobCourse(job.courseId);
     if (!course) return;
-    const { draft, syllabus: before } = course;
+    const { draft, syllabus: before, version } = course;
     if (job.kind === 'change' && !before) return await failJob(job, 'unavailable');
 
     // Checked again, with everything the learner wrote. Older courses were started before this check existed.
@@ -20,11 +20,16 @@ export const runJob = async (job: Job) => {
     if (safety === 'unavailable') return await tryLater(job);
     if (safety !== 'allowed') return await failJob(job, safety);
 
-    if (!(await setStage(job, 'writing'))) return;
-    const { syllabus, summary } = job.kind === 'change' ? await changeSyllabus(draft, before!, job.request, job.quick) : { syllabus: await writeSyllabus(draft, job.quick), summary: '' };
-
-    if (!(await setStage(job, 'reviewing'))) return;
-    if (!(await isWritingAllowed(draft.subject, outlineText(syllabus)))) return await failJob(job, 'not_allowed');
+    // What an earlier try wrote is used again, if the syllabus is still the one it was written for.
+    let written = job.result?.version === version ? job.result : null;
+    if (!written) {
+      if (!(await setStage(job, 'writing'))) return;
+      const result = job.kind === 'change' ? await changeSyllabus(draft, before!, job.request, job.quick) : { syllabus: await writeSyllabus(draft, job.quick), summary: '' };
+      written = { ...result, version };
+    }
+    if ((await keepResult(job, written)).length === 0) return;
+    const { syllabus, summary } = written;
+    if (!(await isWritingAllowed({ subject: draft.subject, goal }, `${outlineText(syllabus)}\n${summary}`))) return await failJob(job, 'not_allowed');
     await finishJob(job, syllabus, job.kind === 'change' ? { summary, ids: findChanges(before!, syllabus) } : null);
   } catch (error) {
     console.error(`Job ${job.id}, try ${job.tries}:`, error);

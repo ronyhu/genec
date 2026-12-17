@@ -6,6 +6,10 @@ const MIXED_WORD = new RegExp(`${HEBREW}${OTHER}|${OTHER}${HEBREW}`, 'u');
 
 export const hasMixedWord = (text: string) => MIXED_WORD.test(text);
 
+// Words that already appear in the source may be copied, such as "הπ" in a title the learner wrote.
+export const addsMixedWord = (text: string, source: string) =>
+  (text.match(/[\p{L}\p{M}]+/gu) ?? []).some((word) => hasMixedWord(word) && !source.includes(word));
+
 // Stricter, for short names: also a Latin letter inside a Hebrew word, as in "סpanis". In sentences, "בPython" is common and fine.
 export const hasMixedLetters = (text: string) => hasMixedWord(text) || /\p{Script=Hebrew}\p{Script=Latin}|\p{Script=Latin}\p{Script=Hebrew}/u.test(text);
 

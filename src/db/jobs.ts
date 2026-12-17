@@ -52,20 +52,23 @@ export const tryLater = (job: Job) =>
     ? failJob(job, 'unavailable')
     : getDatabase().update(generationJobs).set({ status: 'queued', stage: null, updatedAt: new Date() }).where(isMine(job));
 
+export const keepResult = (job: Job, result: NonNullable<Job['result']>) =>
+  getDatabase().update(generationJobs).set({ result, stage: 'reviewing', updatedAt: new Date() }).where(isMine(job)).returning({ id: generationJobs.id });
+
 export const failJob = (job: Job, problem: JobProblem) =>
-  getDatabase().update(generationJobs).set({ status: 'failed', problem, updatedAt: new Date() }).where(isMine(job));
+  getDatabase().update(generationJobs).set({ status: 'failed', problem, ...(problem === 'not_allowed' ? { result: null } : {}), updatedAt: new Date() }).where(isMine(job));
 
 // When the worker is stopped in the middle, the job goes back to the queue and doesn't count as a try.
 export const releaseJob = (job: Job) =>
   getDatabase().update(generationJobs).set({ status: 'queued', stage: null, tries: job.tries - 1, updatedAt: new Date() }).where(isMine(job));
 
-export const loadJobCourse = async (courseId: string): Promise<{ draft: Draft; syllabus: Syllabus | null } | null> => {
+export const loadJobCourse = async (courseId: string): Promise<{ draft: Draft; syllabus: Syllabus | null; version: number } | null> => {
   const db = getDatabase();
   const [course] = await db.select({ id: courses.id, subject: courses.subject }).from(courses).where(and(eq(courses.id, courseId), eq(courses.status, 'onboarding')));
   if (!course) return null;
   const answers = await db.select().from(courseAnswers).where(eq(courseAnswers.courseId, courseId));
-  const [row] = await db.select({ content: syllabuses.content }).from(syllabuses).where(eq(syllabuses.courseId, courseId));
-  return { draft: toDraft(course, answers), syllabus: row ? syllabusSchema.parse(row.content) : null };
+  const [row] = await db.select({ content: syllabuses.content, version: syllabuses.version }).from(syllabuses).where(eq(syllabuses.courseId, courseId));
+  return { draft: toDraft(course, answers), syllabus: row ? syllabusSchema.parse(row.content) : null, version: row?.version ?? 0 };
 };
 
 // Saves the result and ends the job, unless it was cancelled in the meantime.
@@ -79,5 +82,5 @@ export const finishJob = (job: Job, content: Syllabus, change: { summary: string
     await tx
       .insert(syllabuses)
       .values({ courseId: job.courseId, content, history, change })
-      .onConflictDoUpdate({ target: syllabuses.courseId, set: { content, history, change } });
+      .onConflictDoUpdate({ target: syllabuses.courseId, set: { content, history, change, version: sql`${syllabuses.version} + 1` } });
   });

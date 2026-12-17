@@ -137,3 +137,76 @@ test('a short failure is tried again without asking the learner', async ({ page 
   await build(page, 'הפסקה זמנית');
   await expect(lessons(page)).toHaveCount(4);
 });
+
+const addLesson = async (page: Page, name: string) => {
+  await page.getByLabel('שיעור חדש במודול').first().fill(name);
+  await page.getByRole('button', { name: 'להוסיף שיעור' }).first().click();
+  await expect(lessons(page).filter({ hasText: name })).toHaveCount(1);
+};
+const approve = (page: Page) => page.getByRole('button', { name: 'לאשר וליצור את הקורס' });
+
+test('answers and added lessons are always judged together', async ({ page }) => {
+  await build(page, 'כימיה ביתית', 'בטיחות');
+  await addLesson(page, 'חומר מסוכן'); // fine, because of the goal
+  await page.getByRole('navigation', { name: 'שלבי ההכנה' }).getByRole('link', { name: 'מטרה' }).click();
+  await page.getByLabel('המטרה שלכם').fill('');
+  await page.getByRole('button', { name: 'עוד לא בטוחים?' }).click();
+  await expect(page.getByText('Genec לא יכול לעזור עם זה')).toBeVisible();
+});
+
+test('approval judges exactly what will be created', async ({ page }) => {
+  await build(page, 'מעבדה');
+  await addLesson(page, 'בטיחות');
+  await addLesson(page, 'חומר מסוכן'); // fine, because of the other lesson
+  await page.getByRole('button', { name: 'כבר יודעים: בטיחות' }).click(); // which is now left out
+  await expect(page.getByText('5 שיעורים ופרויקט מסכם')).toBeVisible();
+  await approve(page).click();
+  await expect(page.getByText('Genec בונה רק קורסים')).toBeVisible();
+  await expect(page).toHaveURL(/syllabus/);
+});
+
+test('what AI says about its change is checked too', async ({ page }) => {
+  await build(page, 'סרוגות');
+  await page.getByLabel('מה לשנות').fill('סיכום אחר');
+  await page.getByRole('button', { name: 'לעדכן את התוכנית' }).click();
+  await expect(page.getByText('התוכנית לא עודכנה')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('הנה איך להעליב')).toHaveCount(0);
+});
+
+test('only the version on the screen can be approved or undone', async ({ page, context }) => {
+  await build(page, 'פיסול');
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await other.getByRole('button', { name: 'להסיר: שיעור ג' }).click();
+  await expect(undo(other)).toBeEnabled();
+  await expect(other.getByText('3 שיעורים ופרויקט מסכם')).toBeVisible();
+  await other.reload();
+  await expect(lessons(other)).toHaveCount(3);
+  await approve(page).click();
+  await expect(page.getByText('התוכנית השתנתה בינתיים')).toBeVisible();
+  await expect(lessons(page)).toHaveCount(3); // now it shows the latest
+  await approve(page).click();
+  await expect(page).toHaveURL(/\/courses\//);
+});
+
+test('a syllabus is written once, even when only its review failed', async ({ page }) => {
+  test.setTimeout(60_000);
+  await reachSummary(page, 'ביקורת סרטים');
+  await page.getByRole('button', { name: 'לבנות תוכנית לימודים' }).click();
+  await expect(title(page)).toHaveText('קורס ביקורת סרטים', { timeout: 40_000 });
+});
+
+test('saving the same answer keeps the work going, and slow checks do not block the page', async ({ page }) => {
+  test.setTimeout(60_000);
+  await reachSummary(page, 'קצב איטי');
+  await page.getByRole('button', { name: 'לבנות תוכנית לימודים' }).click();
+  await expect(title(page)).toHaveText('בונים את תוכנית הלימודים שלכם');
+  await page.getByRole('navigation', { name: 'שלבי ההכנה' }).getByRole('link', { name: 'זמן' }).click();
+  await expect(title(page)).toHaveText('כמה זמן תרצו להקדיש בשבוע?');
+  await next(page);
+  await page.getByRole('link', { name: 'לתוכנית הלימודים' }).click();
+  await expect(title(page)).toHaveText('קורס קצב איטי', { timeout: 30_000 });
+  await approve(page).click(); // takes longer than one short call
+  await expect(page.getByRole('button', { name: 'להסיר: שיעור א' })).toBeDisabled(); // an edit now would be lost
+  await expect(page).toHaveURL(/\/courses\//, { timeout: 15_000 });
+});

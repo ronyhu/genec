@@ -7,8 +7,10 @@ import { after } from 'next/server';
 import { checkSubject, checkText, type SubjectCheck, type TextProblem } from '@/ai/onboarding';
 import { checkSafety, type SafetyResult } from '@/ai/safety';
 import { MAX_SUBJECT, isCore, isTailored, nextQuestion, questionRules, readAnswer, typedTexts, type Answer, type Draft, type QuestionKey } from '@/core/onboarding';
+import { typedTitles } from '@/core/syllabus';
 import { cleanText, isolate } from '@/core/text';
 import { createDraft, deleteDraft, getLatestDraft, saveAnswer, saveTailored } from '@/db/drafts';
+import { getLatestSyllabus } from '@/db/syllabuses';
 import { prepareQuestions } from './prepare-questions';
 
 // Each action returns a problem to show, or moves on to the next page.
@@ -45,10 +47,12 @@ export const answerQuestion = async (courseId: string, key: string, input: unkno
     const rules = questionRules(key, draft);
     const answer = rules && readAnswer(rules, input);
     if (!answer) return 'invalid';
-    const problem = await checkAnswer(draft, key, answer);
+    const { syllabus } = await getLatestSyllabus(draft);
+    const titles = syllabus ? typedTitles(syllabus) : [];
+    const problem = await checkAnswer(draft, key, answer, titles);
     if (problem) return problem;
 
-    const saved = await saveAnswer(draft, key, answer);
+    const saved = await saveAnswer(draft, key, answer, titles);
     if (!saved) continue;
     const locale = await getLocale();
     // after() runs once the reply was sent, so the learner moves on while Gemini writes.
@@ -62,13 +66,13 @@ export const answerQuestion = async (courseId: string, key: string, input: unkno
 
 // Judges all typed texts together, as they would be after saving. That includes removing a text:
 // it may have been the reason the others were fine.
-const checkAnswer = async (draft: Draft, key: QuestionKey, answer: Answer): Promise<Problem | null> => {
+const checkAnswer = async (draft: Draft, key: QuestionKey, answer: Answer, titles: string[]): Promise<Problem | null> => {
   if (questionRules(key, draft)?.text !== 'free' || answer.text === (draft.answers[key]?.text ?? '')) return null;
   const { goal, details } = typedTexts({ ...draft, answers: { ...draft.answers, [key]: answer } });
   const t = await getTranslations('onboarding.questions');
   const question = isCore(key) ? t(`${key}.title`) : draft.tailored[key]!.question;
   const [safety, problem] = await Promise.all([
-    goal || details.length ? checkSafety({ subject: draft.subject, goal, details }) : 'allowed' as const, // the subject alone was checked before
+    goal || details.length || titles.length ? checkSafety({ subject: draft.subject, goal, details: [...details, ...titles] }) : 'allowed' as const, // the subject alone was checked before
     answer.text ? checkText({ subject: draft.subject, question, text: answer.text, isGoal: key === 'goal' }) : null,
   ]);
   return safety === 'allowed' ? problem : safety;
@@ -82,8 +86,8 @@ export const waitForQuestions = async (courseId: string, restart: boolean): Prom
   if (!draft.tailored.knowledge) {
     const work = prepareQuestions({ id: draft.id, subject: draft.subject, goal: draft.answers.goal.text, locale: await getLocale() }, restart === true);
     const result = await Promise.race([work, new Promise<'working'>((resolve) => setTimeout(resolve, 2000, 'working'))]);
-    if (result === 'working') return 'working';
-    if (!result) return 'failed';
+    if (result === 'failed') return 'failed';
+    if (result !== 'ready') return 'working'; // when outdated, the next call asks for the new goal's questions
   }
   refresh();
   return 'ready';

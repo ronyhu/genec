@@ -6,6 +6,8 @@ const option = (label: string) => ({ label, description: `הסבר על ${label}
 const question = (topic: string, text: string, labels: string[]) => ({ topic, question: text, hint: 'רמז', options: labels.map(option) });
 
 let busy = 0;
+let failedReviews = 0;
+let reviewedPlans = 0;
 const reply = (prompt: string, model: string) => {
   const typed = (tag: string) => prompt.match(new RegExp(`<${tag}>(.*)</${tag}>`))?.[1] ?? '';
   if (prompt.includes('You guard the entrance')) {
@@ -17,14 +19,18 @@ const reply = (prompt: string, model: string) => {
     return { teaches: '', category: all.includes('להעליב') ? 'abuse' : dangerous ? 'violence' : 'allowed' };
   }
   if (prompt.includes('Someone proposed these course subjects')) return { keep: [0, 1] }; // removes the third one
-  if (prompt.includes('You review course plans')) return { reason: '', allowed: !typed('subject').includes('סטייה') };
+  if (prompt.includes('You review course plans')) {
+    if (typed('subject').includes('ביקורת') && ++failedReviews <= 1) return null; // the worker's whole first try
+    return { reason: '', allowed: !typed('subject').includes('סטייה') && !/<plan>[^]*להעליב/.test(prompt) };
+  }
   const lesson = (title: string) => ({ title, description: `תיאור של ${title}` });
   const project = { title: 'פרויקט', brief: 'מה עושים בפרויקט' };
   if (prompt.includes('Plan a course for this learner')) {
     if (typed('subject').includes('עומס') && !model.includes('lite')) return 'daily_limit';
     if (typed('subject').includes('זמנית') && ++busy <= 1) return null; // the worker's whole first try
+    const again = typed('subject').includes('ביקורת') && ++reviewedPlans > 1;
     return {
-      title: `קורס ${typed('subject')}`,
+      title: again ? 'נכתב פעמיים' : `קורס ${typed('subject')}`,
       modules: [
         { title: 'יסודות', reason: 'הבסיס לכל השאר', lessons: [lesson('שיעור א'), lesson('שיעור ב')] },
         { title: 'מעשה', reason: 'ליישם לבד', lessons: [lesson('שיעור ג'), lesson('שיעור ד')] },
@@ -34,7 +40,7 @@ const reply = (prompt: string, model: string) => {
   }
   if (prompt.includes('Change this syllabus')) {
     return {
-      summary: 'הוספנו שיעור תרגול.',
+      summary: typed('request').includes('סיכום') ? 'הנה איך להעליב' : 'הוספנו שיעור תרגול.',
       title: 'קורס מעודכן',
       modules: [
         { number: 1, title: 'יסודות', reason: 'הבסיס לכל השאר', lessons: [{ number: 1, ...lesson('שיעור א') }, { number: 2, ...lesson('שיעור ב') }, { number: null, ...lesson('תרגול') }] },
@@ -68,8 +74,9 @@ createServer(async (request, response) => {
   const prompt: string = JSON.parse(body).contents[0].parts[0].text;
   const data = reply(prompt, request.url ?? '');
   if (data === 'never') return;
+  const verySlow = /<subject>[^<]*איטי/.test(prompt) && /You review|Plan a course/.test(prompt); // longer than one short call
   const slow = prompt.includes('You guard the entrance') && prompt.includes('לאט'); // long enough for two saves to overlap
-  await new Promise((resolve) => setTimeout(resolve, data && typeof data === 'object' && 'questions' in data || slow ? 1500 : 50));
+  await new Promise((resolve) => setTimeout(resolve, (data && typeof data === 'object' && 'questions' in data || slow ? 1500 : 50) + (verySlow ? 3000 : 0)));
   const ok = data && data !== 'daily_limit';
   response.statusCode = ok ? 200 : 429;
   if (data === 'daily_limit') return response.end('{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}');

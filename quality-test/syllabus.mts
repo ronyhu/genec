@@ -41,13 +41,13 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object
     let started = Date.now();
     const syllabus: Syllabus = reuse ? JSON.parse(await readFile(reuse, 'utf8')) : await writeSyllabus(draft);
     await writeFile(new URL(`./results/syllabus-${name}-${MODELS.writeSyllabus}.json`, import.meta.url), JSON.stringify(syllabus, null, 2));
-    console.log(`\n===== ${name}: ${((Date.now() - started) / 1000).toFixed(0)}s, allowed: ${await isWritingAllowed(draft.subject, outlineText(syllabus))}`);
+    console.log(`\n===== ${name}: ${((Date.now() - started) / 1000).toFixed(0)}s, allowed: ${await isWritingAllowed({ subject: draft.subject, goal: draft.answers.goal?.text }, outlineText(syllabus))}`);
     print(syllabus);
     if (!change) continue;
     started = Date.now();
     const result = await changeSyllabus(draft, syllabus, change);
     const ids = findChanges(syllabus, result.syllabus);
-    console.log(`\n--- "${change}": ${((Date.now() - started) / 1000).toFixed(0)}s, allowed: ${await isWritingAllowed(draft.subject, outlineText(result.syllabus))}\n${result.summary}`);
+    console.log(`\n--- "${change}": ${((Date.now() - started) / 1000).toFixed(0)}s, allowed: ${await isWritingAllowed({ subject: draft.subject, goal: draft.answers.goal?.text }, outlineText(result.syllabus))}\n${result.summary}`);
     print(result.syllabus, ids);
   } catch (error) {
     console.log(`\n===== ${name}: failed`, error);

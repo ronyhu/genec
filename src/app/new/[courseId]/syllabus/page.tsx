@@ -22,11 +22,14 @@ const timing = (job: SyllabusJob | null) => {
   return { reset, waiting: job?.problem === 'daily_limit' && now < reset, note: job?.status !== 'queued' ? null : job.tries > 0 ? 'again' as const : now.getTime() - job.updatedAt.getTime() > LATE ? 'late' as const : null };
 };
 
+// Always the first thing in the panel. React keeps the same element when the page changes, so screen readers announce the new text.
+const Status = ({ text }: { text: string }) => <p role="status" className="sr-only">{text}</p>;
+
 // One address for everything that can happen to a syllabus: being built, failed, or ready to shape.
 const SyllabusPage = async ({ params }: PageProps<'/new/[courseId]/syllabus'>) => {
   const draft = await getDraft((await params).courseId);
   if (!draft) notFound();
-  const { syllabus, job, change, canUndo } = await getSyllabus(draft);
+  const { syllabus, version, job, change, canUndo } = await getSyllabus(draft);
   if (!syllabus && !job) redirect(`/new/${draft.id}`);
 
   const t = await getTranslations('syllabus');
@@ -38,6 +41,7 @@ const SyllabusPage = async ({ params }: PageProps<'/new/[courseId]/syllabus'>) =
   if (busy && (job.kind === 'syllabus' || !syllabus)) {
     return (
       <Panel>
+        <Status text={t('building.title')} />
         <KeepRefreshing every={2000} />
         <PageHeader compact title={t('building.title')} description={t('building.text')} />
         <BuildingSteps stage={job.stage} note={note} />
@@ -56,6 +60,7 @@ const SyllabusPage = async ({ params }: PageProps<'/new/[courseId]/syllabus'>) =
   if (!syllabus) {
     return (
       <Panel>
+        <Status text={t('failed.title')} />
         {waiting && <KeepRefreshing every={60_000} />}
         <PageHeader compact title={t('failed.title')} description={draft.subject} />
         <div className="px-4 py-8 sm:px-6 lg:px-8">{problem}</div>
@@ -64,10 +69,13 @@ const SyllabusPage = async ({ params }: PageProps<'/new/[courseId]/syllabus'>) =
   }
   return (
     <Panel lang={draft.answers.language?.selected[0]}>
-      {busy && <KeepRefreshing every={2000} />}
+      <Status text={t('ready')} />
+      {(busy || waiting) && <KeepRefreshing every={busy ? 2000 : 60_000} />}
       <PageHeader compact label={<bdi>{t('label')}</bdi>} title={syllabus.title} description={<bdi>{t('intro')}</bdi>} />
       <SyllabusEditor
+        courseId={draft.id}
         syllabus={syllabus}
+        version={version}
         change={change}
         canUndo={canUndo}
         busy={busy}

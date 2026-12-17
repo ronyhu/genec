@@ -3,18 +3,20 @@
 import { getTranslations } from 'next-intl/server';
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { GeminiDailyLimit } from '@/ai/gemini';
+import { GeminiBlocked, GeminiDailyLimit } from '@/ai/gemini';
 import { checkText, type TextProblem } from '@/ai/onboarding';
 import { checkSafety, isWritingAllowed, type SafetyResult } from '@/ai/safety';
 import { outlineText } from '@/ai/syllabus';
 import { nextQuestion, typedTexts, type Draft } from '@/core/onboarding';
-import { MAX_LESSON_TITLE, MAX_REQUEST, editSchema, typedTitles, type SimpleEdit, type Syllabus } from '@/core/syllabus';
+import { MAX_LESSONS, MAX_LESSON_TITLE, MAX_REQUEST, chosenModules, countAll, editSchema, typedTitles, type SimpleEdit, type Syllabus } from '@/core/syllabus';
 import { cleanText } from '@/core/text';
+import { getCourse } from '@/db/courses';
 import { getLatestDraft } from '@/db/drafts';
 import { approveSyllabus, dismissFailedJob, editSyllabus, getLatestSyllabus, startJob, undoEdit } from '@/db/syllabuses';
+import { inShortCalls } from '../../slow-check';
 
 // Null means it worked. `stale` means the syllabus isn't what the browser showed anymore.
-export type SyllabusProblem = TextProblem | Exclude<SafetyResult, 'allowed'> | 'stale';
+export type SyllabusProblem = TextProblem | Exclude<SafetyResult, 'allowed'> | 'stale' | 'full';
 
 export const buildSyllabus = async (courseId: string) => {
   const draft = await getLatestDraft(courseId);
@@ -47,9 +49,9 @@ export const changeItem = async (courseId: string, input: SimpleEdit): Promise<S
   return saved ? null : 'stale';
 };
 
-export const undo = async (courseId: string): Promise<SyllabusProblem | null> => {
+export const undo = async (courseId: string, version: number): Promise<SyllabusProblem | null> => {
   const draft = await getLatestDraft(courseId);
-  const saved = draft && (await undoEdit(draft.id));
+  const saved = draft && (await undoEdit(draft.id, Number(version)));
   refresh();
   return saved ? null : 'stale';
 };
@@ -64,54 +66,66 @@ const checkTyped = async (draft: Draft, syllabus: Syllabus, question: string, te
   return safety === 'allowed' ? problem : safety;
 };
 
-export const addLesson = async (courseId: string, moduleId: string, input: string): Promise<SyllabusProblem | null> => {
+// The three actions below wait for Gemini, so they work in short calls. See slow-check.ts.
+export type SlowResult = SyllabusProblem | null | 'working';
+
+export const addLesson = async (courseId: string, moduleId: string, input: string): Promise<SlowResult> => {
   const draft = await getLatestDraft(courseId);
   const title = cleanText(String(input));
   if (!draft || !title || title.length > MAX_LESSON_TITLE) return 'unclear';
-  const { syllabus } = await getLatestSyllabus(draft);
-  if (!syllabus) return 'stale';
-  const t = await getTranslations('syllabus');
-  const problem = await checkTyped(draft, syllabus, t('add'), title);
-  if (problem) return problem;
-  const checked = JSON.stringify(typedTitles(syllabus));
-  const edit = { type: 'add', moduleId: String(moduleId), id: crypto.randomUUID(), title } as const;
-  const saved = await editSyllabus(draft.id, edit, (current) => JSON.stringify(typedTitles(current)) === checked);
-  refresh();
-  return saved ? null : 'stale';
+  const question = (await getTranslations('syllabus'))('add');
+  const result = await inShortCalls(JSON.stringify([draft.id, 'add', moduleId, title]), async () => {
+    const { syllabus } = await getLatestSyllabus(draft);
+    if (!syllabus) return 'stale';
+    if (countAll(syllabus) >= MAX_LESSONS) return 'full';
+    const problem = await checkTyped(draft, syllabus, question, title);
+    if (problem) return problem;
+    const edit = { type: 'add', moduleId: String(moduleId), id: crypto.randomUUID(), title } as const;
+    return (await editSyllabus(draft.id, edit, { draft, titles: typedTitles(syllabus) })) ? null : 'stale';
+  });
+  if (result === null || result === 'stale') refresh();
+  return result;
 };
 
-export const requestChange = async (courseId: string, input: string): Promise<SyllabusProblem | null> => {
+export const requestChange = async (courseId: string, input: string): Promise<SlowResult> => {
   const draft = await getLatestDraft(courseId);
   const request = cleanText(String(input));
   if (!draft || !request || request.length > MAX_REQUEST) return 'unclear';
-  const { syllabus } = await getLatestSyllabus(draft);
-  if (!syllabus) return 'stale';
-  const t = await getTranslations('syllabus.change');
-  const problem = await checkTyped(draft, syllabus, t('label'), request);
-  if (problem) return problem;
-  const started = await startJob(draft.id, 'change', request); // the worker checks again before it writes
-  refresh();
-  return started ? null : 'stale';
+  const question = (await getTranslations('syllabus.change'))('label');
+  const result = await inShortCalls(JSON.stringify([draft.id, 'change', request]), async () => {
+    const { syllabus } = await getLatestSyllabus(draft);
+    if (!syllabus) return 'stale';
+    const problem = await checkTyped(draft, syllabus, question, request);
+    return problem ?? ((await startJob(draft.id, 'change', request)) ? null : 'stale'); // the worker checks again before it writes
+  });
+  if (result === null || result === 'stale') refresh();
+  return result;
 };
 
-// The browser sends nothing about the content. What's approved is what's saved, and it can't change in between.
-export const approve = async (courseId: string): Promise<SyllabusProblem | null> => {
+// The browser sends only which version it shows. If that isn't the latest, nobody approved the latest.
+// Everything is judged once more, exactly as it will be created: edits may have removed what made the rest acceptable.
+export const approve = async (courseId: string, version: number): Promise<SlowResult> => {
   const draft = await getLatestDraft(courseId);
-  const { syllabus } = draft ? await getLatestSyllabus(draft) : { syllabus: null };
-  if (!draft || !syllabus) return 'stale';
-  if (typedTitles(syllabus).length > 0) {
-    // AI's own text was checked when it was written. Lessons the learner added make it a new whole.
-    try {
-      if (!(await isWritingAllowed(draft.subject, outlineText(syllabus)))) return 'not_allowed';
-    } catch (error) {
-      console.error('Could not check the syllabus:', error);
-      return error instanceof GeminiDailyLimit ? 'daily_limit' : 'unavailable';
-    }
-  }
-  if (!(await approveSyllabus(draft.id, syllabus))) {
-    refresh();
-    return 'stale';
-  }
-  refresh();
-  redirect(`/courses/${draft.id}`);
+  if (!draft) return (await getCourse(courseId)) ? null : 'stale'; // an earlier call already created the course
+  const result = await inShortCalls(JSON.stringify([draft.id, 'approve', version]), async () => {
+    const state = await getLatestSyllabus(draft);
+    if (!state.syllabus || state.version !== version) return 'stale';
+    const course = { ...state.syllabus, modules: chosenModules(state.syllabus) };
+    const { goal, details } = typedTexts(draft);
+    const [safety, plan] = await Promise.all([
+      checkSafety({ subject: draft.subject, goal, details: [...details, ...typedTitles(course)] }),
+      isWritingAllowed({ subject: draft.subject, goal }, outlineText(course)).then((allowed) => (allowed ? 'allowed' : 'not_allowed'), explainFailure),
+    ]);
+    if (safety !== 'allowed') return safety;
+    if (plan !== 'allowed') return plan;
+    return (await approveSyllabus(draft, version)) ? null : 'stale';
+  });
+  if (result === 'stale') refresh();
+  return result; // the browser then opens the course
+};
+
+const explainFailure = (error: unknown) => {
+  console.error('Could not check the syllabus:', error);
+  if (error instanceof GeminiBlocked) return 'not_allowed';
+  return error instanceof GeminiDailyLimit ? 'daily_limit' : 'unavailable';
 };

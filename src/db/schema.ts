@@ -44,6 +44,7 @@ export const syllabuses = pgTable('syllabuses', {
   courseId: uuid('course_id').primaryKey().references(() => courses.id, { onDelete: 'cascade' }),
   content: jsonb('content').$type<Syllabus>().notNull(),
   history: jsonb('history').$type<Syllabus[]>().notNull().default([]), // earlier versions, for undo
+  version: integer('version').notNull().default(1), // goes up with every change, so approving an older view is refused
   change: jsonb('change').$type<{ summary: string; ids: string[] }>(), // what AI changed last, until the next edit
 });
 
@@ -57,6 +58,8 @@ export const generationJobs = pgTable('generation_jobs', {
   status: text('status', { enum: ['queued', 'running', 'failed'] }).notNull().default('queued'),
   stage: text('stage', { enum: ['checking', 'writing', 'reviewing'] }),
   problem: text('problem', { enum: ['not_allowed', 'unavailable', 'daily_limit'] }),
+  // Written, but not reviewed yet. Never shown. It saves writing it again when only the review failed.
+  result: jsonb('result').$type<{ syllabus: Syllabus; summary: string; version: number }>(),
   tries: integer('tries').notNull().default(0),
   createdAt: timestamptz('created_at').notNull().defaultNow(),
   updatedAt: timestamptz('updated_at').notNull().defaultNow(),

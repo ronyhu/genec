@@ -1,61 +1,73 @@
 'use client';
 
-import { unstable_rethrow } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useOptimistic, useRef, useState, useTransition } from 'react';
-import type { SyllabusProblem } from '@/app/new/[courseId]/syllabus/actions';
-import { MAX_LESSON_TITLE, MAX_REQUEST, applyEdit, countChosen, type SimpleEdit, type Syllabus, type SyllabusLesson } from '@/core/syllabus';
+import type { SlowResult, SyllabusProblem } from '@/app/new/[courseId]/syllabus/actions';
+import { MAX_LESSON_TITLE, MAX_REQUEST, MAX_LESSONS, applyEdit, countAll, countChosen, type SimpleEdit, type Syllabus, type SyllabusLesson } from '@/core/syllabus';
 import { isolate } from '@/core/text';
 import { PathStep } from '../course/path-step';
 import { ArrowIcon, CheckIcon, TrashIcon } from '../icons';
 
 type Result = Promise<SyllabusProblem | null>;
+type Slow = Promise<SlowResult>;
 type Problem = SyllabusProblem | 'failed';
 type Props = {
+  courseId: string;
   syllabus: Syllabus;
+  version: number;
   change: { summary: string; ids: string[] } | null; // what AI changed last
   canUndo: boolean;
   busy: boolean; // the worker is changing the syllabus now
   resetTime: string;
   notice?: React.ReactNode;
   edit: (edit: SimpleEdit) => Result;
-  add: (moduleId: string, title: string) => Result;
-  undo: () => Result;
-  request: (text: string) => Result;
-  approve: () => Result;
+  add: (moduleId: string, title: string) => Slow;
+  undo: (version: number) => Result;
+  request: (text: string) => Slow;
+  approve: (version: number) => Slow;
 };
 
 const field = 'min-w-0 rounded-xl border border-line-strong bg-panel px-4 text-base outline-none focus:border-accent-ink focus:ring-4 focus:ring-accent/25 rtl:text-right';
 
-export const SyllabusEditor = ({ syllabus: saved, change, canUndo, busy, resetTime, notice, edit, add, undo, request, approve }: Props) => {
+export const SyllabusEditor = ({ courseId, syllabus: saved, version, change, canUndo, busy, resetTime, notice, edit, add, undo, request, approve }: Props) => {
   const t = useTranslations('syllabus');
   // Shows an edit at once. When the server's answer arrives, its version takes over.
   const [syllabus, showEdit] = useOptimistic(saved, (current: Syllabus, next: SimpleEdit) => applyEdit(current, next) ?? current);
   const [problem, setProblem] = useState<{ at: string; problem: Problem } | null>(null); // `at` is where to show it
   const [announcement, setAnnouncement] = useState('');
-  const [working, startWorking] = useTransition();
-  const [running, setRunning] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
+  const [waiting, setWaiting] = useState<string[]>([]); // the forms that wait for a check
+  const router = useRouter();
   const undoButton = useRef<HTMLButtonElement>(null);
   const modules = syllabus.modules;
   const count = countChosen(syllabus);
+  const all = countAll(syllabus);
+  const approving = waiting.includes('approve');
+  const locked = busy || approving; // an edit made while the course is being created would be lost
 
-  const run = (at: string, work: () => Result, done?: () => void, optimistic?: SimpleEdit) => {
+  const save = (work: () => Result, next?: SimpleEdit) => {
     setProblem(null);
-    setRunning(at);
-    startWorking(async () => {
-      if (optimistic) showEdit(optimistic);
-      try {
-        const result = await work();
-        if (result) setProblem({ at, problem: result });
-        else done?.();
-      } catch (error) {
-        unstable_rethrow(error); // opening the new course arrives here too, and isn't a failure
-        setProblem({ at, problem: 'failed' });
-      }
+    startSaving(async () => {
+      if (next) showEdit(next);
+      const result = await work().catch(() => 'failed' as const);
+      if (result) setProblem({ at: 'edit', problem: result });
     });
   };
+  // Checks take seconds. They're asked for in short calls, outside a transition, so everything else keeps working meanwhile.
+  const check = async (at: string, work: () => Slow, done: () => void) => {
+    if (waiting.includes(at)) return;
+    setProblem(null);
+    setWaiting((now) => [...now, at]);
+    let result: SlowResult | 'failed';
+    do result = await work().catch(() => 'failed' as const);
+    while (result === 'working');
+    if (result === null) done();
+    else setProblem({ at, problem: result });
+    if (result !== null || at !== 'approve') setWaiting((now) => now.filter((name) => name !== at));
+  };
   const changeItem = (next: SimpleEdit, title: string) => {
-    run('edit', () => edit(next), undefined, next);
+    save(() => edit(next), next);
     if (next.type === 'remove') requestAnimationFrame(() => undoButton.current?.focus());
     if (next.type !== 'move') return;
     setAnnouncement(t('moved', { title }));
@@ -66,16 +78,19 @@ export const SyllabusEditor = ({ syllabus: saved, change, canUndo, busy, resetTi
       button?.focus();
     });
   };
+  const openCourse = () => {
+    router.replace(`/courses/${courseId}`);
+    router.refresh(); // so Back shows the home page with the new course
+  };
   const showProblem = (at: string) => problem?.at === at && (
-    <p className="text-[15px] leading-relaxed text-accent-ink"><bdi>{t(`problems.${problem.problem}`, { time: resetTime })}</bdi></p>
+    <p className="text-[15px] leading-relaxed text-accent-ink"><bdi>{t(`problems.${problem.problem}`, { time: resetTime, max: MAX_LESSONS })}</bdi></p>
   );
-  const isRunning = (at: string) => working && running === at;
 
-  const controls = (id: string, title: string, first: boolean, last: boolean) => (
+  const controls = (id: string, title: string, first: boolean, last: boolean, only: boolean) => (
     <span className="-me-2 flex shrink-0">
       <IconButton id={`${id}-up`} label={t('up', { title })} disabled={first} onClick={() => changeItem({ type: 'move', id, by: -1 }, title)}><ArrowIcon /></IconButton>
       <IconButton id={`${id}-down`} label={t('down', { title })} disabled={last} onClick={() => changeItem({ type: 'move', id, by: 1 }, title)}><ArrowIcon className="rotate-180" /></IconButton>
-      <IconButton label={t('remove', { title })} onClick={() => changeItem({ type: 'remove', id }, title)}><TrashIcon /></IconButton>
+      <IconButton label={t('remove', { title })} disabled={only} onClick={() => changeItem({ type: 'remove', id }, title)}><TrashIcon /></IconButton>
     </span>
   );
   const changed = (id: string) => change?.ids.includes(id) && <span className="shrink-0 rounded-full border border-accent-ink px-2 text-[13px] font-semibold text-accent-ink"><bdi>{t('changed')}</bdi></span>;
@@ -88,25 +103,25 @@ export const SyllabusEditor = ({ syllabus: saved, change, canUndo, busy, resetTi
         <p role="status" className="sr-only">{announcement}</p>
         <div role="alert" className="empty:hidden">{showProblem('edit')}</div>
         {/* A disabled fieldset turns off everything inside it while the worker is changing the syllabus. */}
-        <fieldset disabled={busy} className="min-w-0 disabled:opacity-60">
+        <fieldset disabled={locked} className="min-w-0 disabled:opacity-60">
           <ol className="flex max-w-240 flex-col">
             {modules.map((module, index) => (
               <PathStep key={module.id}>
                 <section aria-label={module.title} className={`rounded-[14px] border bg-panel p-4 shadow-raised sm:p-5 ${change?.ids.includes(module.id) ? 'border-accent-ink' : 'border-line'}`}>
                   <div className="flex items-start gap-3">
                     <h2 className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 pt-2 font-heading text-lg leading-snug font-semibold wrap-anywhere">{index + 1}. {module.title}{changed(module.id)}</h2>
-                    {controls(module.id, module.title, index === 0, index === modules.length - 1)}
+                    {controls(module.id, module.title, index === 0, index === modules.length - 1, modules.length === 1)}
                   </div>
                   <p className="mt-1 max-w-prose text-[15px] leading-relaxed text-pretty text-muted"><bdi>{t('why')}</bdi> {module.reason}</p>
                   <ol className="mt-3 flex flex-col divide-y divide-line border-y border-line empty:hidden">
                     {module.lessons.map((lesson, at) => (
                       <LessonRow key={lesson.id} lesson={lesson} number={at + 1} badge={changed(lesson.id)}
                         setDepth={(depth) => changeItem({ type: 'depth', id: lesson.id, depth }, lesson.title)}>
-                        {controls(lesson.id, lesson.title, index === 0 && at === 0, index === modules.length - 1 && at === module.lessons.length - 1)}
+                        {controls(lesson.id, lesson.title, index === 0 && at === 0, index === modules.length - 1 && at === module.lessons.length - 1, all === 1)}
                       </LessonRow>
                     ))}
                   </ol>
-                  <AddLesson module={module.title} pending={isRunning(module.id)} submit={(title, done) => run(module.id, () => add(module.id, title), done)}>
+                  <AddLesson module={module.title} pending={waiting.includes(module.id)} submit={(title, done) => check(module.id, () => add(module.id, title), done)}>
                     {showProblem(module.id)}
                   </AddLesson>
                 </section>
@@ -120,18 +135,18 @@ export const SyllabusEditor = ({ syllabus: saved, change, canUndo, busy, resetTi
               </section>
             </PathStep>
           </ol>
-          <ChangeRequest pending={isRunning('request')} submit={(text, done) => run('request', () => request(text), done)}>{showProblem('request')}</ChangeRequest>
+          <ChangeRequest pending={waiting.includes('request')} submit={(text, done) => check('request', () => request(text), done)}>{showProblem('request')}</ChangeRequest>
         </fieldset>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-line px-4 py-4 sm:px-6 lg:sticky lg:bottom-0 lg:z-2 lg:bg-panel/85 lg:px-8 lg:backdrop-blur-lg">
         <div className="flex flex-wrap items-center gap-x-4">
           <p className="text-[15px]"><bdi>{count > 0 ? t('count', { count }) : t('empty')}</bdi></p>
-          <button ref={undoButton} disabled={!canUndo || busy} onClick={() => run('edit', undo)} className="min-h-11 rounded-[10px] px-3 text-[15px] font-semibold text-accent-ink hover:bg-soft disabled:text-muted disabled:hover:bg-transparent">{t('undo')}</button>
+          <button ref={undoButton} disabled={(!canUndo && syllabus === saved) || locked} onClick={() => !saving && save(() => undo(version))} className="min-h-11 rounded-[10px] px-3 text-[15px] font-semibold text-accent-ink hover:bg-soft disabled:text-muted disabled:hover:bg-transparent">{t('undo')}</button>
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <div role="alert" className="max-w-prose empty:hidden">{showProblem('approve')}</div>
-          <button disabled={busy || working || count === 0} onClick={() => run('approve', approve)} className="min-h-11 rounded-[10px] bg-accent px-6 text-[15px] font-bold text-on-accent disabled:bg-soft-strong disabled:text-muted">
-            {t(isRunning('approve') ? 'approving' : 'approve')}
+          <button disabled={locked || saving || waiting.length > 0 || count === 0} onClick={() => check('approve', () => approve(version), openCourse)} className="min-h-11 rounded-[10px] bg-accent px-6 text-[15px] font-bold text-on-accent disabled:bg-soft-strong disabled:text-muted">
+            {t(approving ? 'approving' : 'approve')}
           </button>
         </div>
       </div>
@@ -191,7 +206,7 @@ const AddLesson = ({ module, pending, submit, children }: { module: string; pend
       className="mt-4 flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (title.trim() && !pending) submit(title, () => setTitle(''));
+        if (title.trim() && !pending) submit(title, () => setTitle((now) => (now === title ? '' : now))); // keeps what was typed since
       }}
     >
       <div className="flex flex-wrap gap-2">
@@ -212,7 +227,7 @@ const ChangeRequest = ({ pending, submit, children }: { pending: boolean; submit
       className="mt-6 flex max-w-200 flex-col items-start gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (text.trim() && !pending) submit(text, () => setText(''));
+        if (text.trim() && !pending) submit(text, () => setText((now) => (now === text ? '' : now)));
       }}
     >
       <div>

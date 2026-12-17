@@ -263,6 +263,10 @@ Self-rated levels are unreliable, so onboarding also asks about concrete experie
 - Lessons the learner adds and changes they ask for are checked for safety together with everything else they wrote, and the whole syllabus is checked again on approval if it contains lessons they added.
 - Changing an answer cancels a syllabus that's being built. An existing one stays, and can be built again and undone.
 - Temporary failures are tried 3 times. At the daily limit, "try again" is disabled until the reset.
+- **Approval judges exactly what will be created**, with all the learner's texts, and only the version on the screen can be approved or undone (`syllabuses.version`).
+- A syllabus that was written but not reviewed yet is kept in `generation_jobs.result`, never shown, so a failed review doesn't cost another Hydrogen request.
+- Server actions run one at a time for each page. Actions that wait for Gemini here use short repeated calls (`src/app/new/slow-check.ts`), so deleting and editing keep working.
+- Second subagent review (2026-12-17): 13 findings, all fixed. The important ones have tests that fail on the earlier code.
 - **Finding:** Gemini 4 Hydrogen is often overloaded (503), and failed requests seem to count toward its 20 a day. Good syllabuses took 42 and 242 seconds. Flash-Lite took 5 seconds, with more spelling mistakes and repetitive wording. **Decided by the user 2026-12-17:** Hydrogen stays first. When it fails, the learner is offered Flash-Lite, with a note that the wording may be less polished. It's never used for a syllabus without asking.
 - Gemini refuses response formats with length limits on nested lists (error 400). Check lengths after the reply instead.
 
