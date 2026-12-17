@@ -255,6 +255,21 @@ Self-rated levels are unreliable, so onboarding also asks about concrete experie
 - Lesson content is generated **only after** the user approves the syllabus.
 - The approved syllabus never changes without the user's consent.
 
+**Built 2026-12-17 (branch `syllabus`, waiting for the user's review):**
+
+- The summary starts a job in `generation_jobs`. The worker (`src/worker`, started by `npm run dev`) checks the answers again, writes the syllabus, checks it, and saves it. The page shows the real stage and refreshes every 2 seconds.
+- Until approval the syllabus is one JSON document in `syllabuses`, with up to 20 earlier versions for undo. Approval turns it into modules, lessons and a project, and deletes the document.
+- "Already know" leaves a lesson out of the course. "Go deeper" is saved as `lessons.deeper` for step 5.
+- Lessons the learner adds and changes they ask for are checked for safety together with everything else they wrote, and the whole syllabus is checked again on approval if it contains lessons they added.
+- Changing an answer cancels a syllabus that's being built. An existing one stays, and can be built again and undone.
+- Temporary failures are tried 3 times. At the daily limit, "try again" is disabled until the reset.
+- **Approval judges exactly what will be created**, with all the learner's texts, and only the version on the screen can be approved or undone (`syllabuses.version`).
+- A syllabus that was written but not reviewed yet is kept in `generation_jobs.result`, never shown, so a failed review doesn't cost another Hydrogen request.
+- Server actions run one at a time for each page. Actions that wait for Gemini here use short repeated calls (`src/app/new/slow-check.ts`), so deleting and editing keep working.
+- Second subagent review (2026-12-17): 13 findings, all fixed. The important ones have tests that fail on the earlier code.
+- **Finding:** Gemini 4 Hydrogen is often overloaded (503), and failed requests seem to count toward its 20 a day. Good syllabuses took 42 and 242 seconds. Flash-Lite took 5 seconds, with more spelling mistakes and repetitive wording. **Decided by the user 2026-12-17:** Hydrogen stays first. When it fails, the learner is offered Flash-Lite, with a note that the wording may be less polished. It's never used for a syllabus without asking.
+- Gemini refuses response formats with length limits on nested lists (error 400). Check lengths after the reply instead.
+
 ### 5.3 Course generation
 
 The user chooses a mode for each course. **In both modes, the full syllabus is visible and approved first.** The modes differ only in when lessons are written.

@@ -2,6 +2,7 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import type { TailoredQuestion } from '../core/onboarding';
+import type { Syllabus } from '../core/syllabus';
 
 const id = () => uuid('id').primaryKey().defaultRandom();
 const position = () => integer('position').notNull(); // order within the parent, from 1
@@ -37,6 +38,33 @@ export const courseAnswers = pgTable('course_answers', {
   text: text('text').notNull().default(''),
 }, (table) => [unique().on(table.courseId, table.question)]);
 
+// The syllabus until it's approved. Then it becomes modules and lessons, and this row is deleted.
+// It's one document, because every edit and undo replaces all of it.
+export const syllabuses = pgTable('syllabuses', {
+  courseId: uuid('course_id').primaryKey().references(() => courses.id, { onDelete: 'cascade' }),
+  content: jsonb('content').$type<Syllabus>().notNull(),
+  history: jsonb('history').$type<Syllabus[]>().notNull().default([]), // earlier versions, for undo
+  version: integer('version').notNull().default(1), // goes up with every change, so approving an older view is refused
+  change: jsonb('change').$type<{ summary: string; ids: string[] }>(), // what AI changed last, until the next edit
+});
+
+// Work for the background worker. A finished job is deleted, and a failed one stays until it's tried again.
+export const generationJobs = pgTable('generation_jobs', {
+  id: id(),
+  courseId: uuid('course_id').notNull().unique().references(() => courses.id, { onDelete: 'cascade' }), // one at a time for each course
+  kind: text('kind', { enum: ['syllabus', 'change'] }).notNull(),
+  request: text('request').notNull().default(''), // the change the learner asked for
+  quick: boolean('quick').notNull().default(false), // the learner chose the simpler model, because the better one wasn't available
+  status: text('status', { enum: ['queued', 'running', 'failed'] }).notNull().default('queued'),
+  stage: text('stage', { enum: ['checking', 'writing', 'reviewing'] }),
+  problem: text('problem', { enum: ['not_allowed', 'unavailable', 'daily_limit'] }),
+  // Written, but not reviewed yet. Never shown. It saves writing it again when only the review failed.
+  result: jsonb('result').$type<{ syllabus: Syllabus; summary: string; version: number }>(),
+  tries: integer('tries').notNull().default(0),
+  createdAt: timestamptz('created_at').notNull().defaultNow(),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+}, (table) => [index().on(table.status, table.createdAt)]);
+
 export const modules = pgTable('modules', {
   id: id(),
   courseId: uuid('course_id').notNull().references(() => courses.id, { onDelete: 'cascade' }),
@@ -51,6 +79,7 @@ export const lessons = pgTable('lessons', {
   position: position(),
   title: text('title').notNull(),
   description: text('description').notNull(),
+  deeper: boolean('deeper').notNull().default(false), // the learner asked for more depth
   status: text('status', { enum: ['planned', 'ready'] }).notNull().default('planned'),
   content: jsonb('content').$type<unknown[]>(), // blocks, checked by core/lessons when read
 }, (table) => [

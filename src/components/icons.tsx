@@ -46,6 +46,13 @@ export const TrashIcon = () => (
   </svg>
 );
 
+// Points up. Rotate it to point down.
+export const ArrowIcon = ({ className = '' }: { className?: string }) => (
+  <svg width="18" height="18" viewBox="0 0 18 18" strokeWidth="1.8" {...shared} className={`shrink-0 ${className}`}>
+    <path d="M9 14.5v-11M4.5 8 9 3.5 13.5 8" />
+  </svg>
+);
+
 export const CrossIcon = () => (
   <svg width="18" height="18" viewBox="0 0 18 18" strokeWidth="2.2" {...shared}>
     <path d="M5 5l8 8M13 5l-8 8" />

@@ -38,7 +38,9 @@ const CoursePage = async ({ params }: Props) => {
           <Link href={`/courses/${course.id}/lessons/${suggestion.lesson.id}`} className="mb-4 flex min-h-11 items-center self-start rounded-[10px] bg-accent px-5.5 py-2 text-[15px] leading-snug font-bold text-on-accent lg:mb-0">
             <bdi>{t.rich(suggestion.started ? 'course.continue' : 'course.read', { title: () => <bdi>{suggestion.lesson.title}</bdi> })}</bdi>
           </Link>
-        ) : progress.completed > 0 && (
+        ) : progress.completed === 0 ? (
+          <p className="mb-4 text-[15px] text-muted lg:mb-0"><bdi>{t('course.notWritten')}</bdi></p>
+        ) : (
           <p className="mb-4 text-[15px] font-semibold text-success lg:mb-0"><bdi>{t(progress.completed === progress.total ? 'course.finished' : 'course.caughtUp')}</bdi></p>
         )}
       </PageHeader>

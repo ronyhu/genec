@@ -3,7 +3,10 @@ import { Pool } from 'pg';
 
 export const connect = (url = process.env.DATABASE_URL) => {
   if (!url) throw new Error('DATABASE_URL is missing. Copy it from .env.example to .env.local.');
-  return drizzle({ client: new Pool({ connectionString: url }) });
+  const pool = new Pool({ connectionString: url });
+  // Without this, a database restart stops the whole program. The pool opens new connections by itself.
+  pool.on('error', (error) => console.error('Lost a database connection:', error.message));
+  return drizzle({ client: pool });
 };
 export type Database = ReturnType<typeof connect>;
 

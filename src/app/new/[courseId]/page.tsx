@@ -3,10 +3,13 @@ import Link from 'next/link';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
 import { describeQuestion, languageName } from '@/components/onboarding/describe-question';
+import { BuildSyllabus } from '@/components/syllabus/build-syllabus';
 import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { nextQuestion, questionKeys, type QuestionKey } from '@/core/onboarding';
 import { getDraft } from '@/db/drafts';
+import { getSyllabus } from '@/db/syllabuses';
+import { buildSyllabus } from './syllabus/actions';
 
 export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getTranslations('onboarding'))('summary.title') });
 
@@ -16,6 +19,8 @@ const SummaryPage = async ({ params }: PageProps<'/new/[courseId]'>) => {
   const next = nextQuestion(draft);
   if (next) redirect(`/new/${draft.id}/${next}`);
 
+  const { syllabus, job } = await getSyllabus(draft);
+  const started = Boolean(syllabus || job);
   const t = await getTranslations('onboarding');
   const format = await getFormatter();
   const locale = await getLocale();
@@ -44,8 +49,11 @@ const SummaryPage = async ({ params }: PageProps<'/new/[courseId]'>) => {
             );
           })}
         </dl>
-        {/* The button that builds the syllabus goes here, in the syllabus branch. */}
-        <p className="text-[15px] text-muted">{t('summary.notReady')}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          {started && <Link href={`/new/${draft.id}/syllabus`} className="flex min-h-11 items-center rounded-[10px] bg-accent px-6 text-[15px] font-bold text-on-accent">{t('summary.open')}</Link>}
+          <BuildSyllabus label={t(started ? 'summary.rebuild' : 'summary.build')} secondary={started} build={buildSyllabus.bind(null, draft.id)} />
+        </div>
+        {syllabus && <p className="-mt-3 max-w-prose text-[15px] text-muted">{t('summary.rebuildHint')}</p>}
       </div>
     </Panel>
   );

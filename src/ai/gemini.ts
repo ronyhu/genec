@@ -39,12 +39,15 @@ export const askGemini = async <Shape extends z.ZodType>({ model, prompt, shape,
         body: JSON.stringify({
           safetySettings,
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature, responseMimeType: 'application/json', responseJsonSchema: z.toJSONSchema(shape) },
+          generationConfig: { temperature, responseMimeType: 'application/json', responseJsonSchema: z.toJSONSchema(shape, { io: 'input' }) },
         }),
         signal: AbortSignal.timeout(timeout),
       });
-      if (response.status === 429 && (await response.text()).includes('PerDay')) throw new GeminiDailyLimit(`The daily limit of ${model} is used up`);
-      if (!response.ok) throw new Error(`Gemini answered ${response.status}`, { cause: response.status });
+      if (!response.ok) {
+        const details = await response.text();
+        if (response.status === 429 && details.includes('PerDay')) throw new GeminiDailyLimit(`The daily limit of ${model} is used up`);
+        throw new Error(`Gemini answered ${response.status}: ${details.slice(0, 500)}`, { cause: response.status });
+      }
       const reply: Reply = await response.json();
       const reason = reply.promptFeedback?.blockReason ?? reply.candidates?.[0]?.finishReason;
       if (reply.promptFeedback?.blockReason || (reason && BLOCKED.includes(reason))) throw new GeminiBlocked(`Gemini blocked the content: ${reason}`);

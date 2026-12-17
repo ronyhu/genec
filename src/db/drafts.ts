@@ -1,21 +1,13 @@
 // Courses that are still being set up.
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { cache } from 'react';
-import { CORE_QUESTIONS, TAILORED_QUESTIONS, isCore, isTailored, type Answer, type Draft, type QuestionKey, type TailoredKey, type TailoredQuestion } from '@/core/onboarding';
+import { CORE_QUESTIONS, TAILORED_QUESTIONS, isTailored, type Answer, type Draft, type QuestionKey, type TailoredKey, type TailoredQuestion } from '@/core/onboarding';
+import { typedTitles } from '@/core/syllabus';
 import { getDatabase } from './client';
 import { getCurrentUser } from './current-user';
 import { isId } from './is-id';
-import { courseAnswers, courses } from './schema';
-
-const toDraft = (course: { id: string; subject: string }, saved: (typeof courseAnswers.$inferSelect)[]): Draft => {
-  const draft: Draft = { id: course.id, subject: course.subject, answers: {}, tailored: {} };
-  for (const { courseId, question, tailored, selected, text } of saved) {
-    if (courseId !== course.id || !(isCore(question) || isTailored(question))) continue;
-    if (selected) draft.answers[question] = { selected, text };
-    if (tailored && isTailored(question)) draft.tailored[question] = tailored;
-  }
-  return draft;
-};
+import { courseAnswers, courses, generationJobs, syllabuses } from './schema';
+import { toDraft } from './to-draft';
 
 const loadDrafts = async (courseId?: string): Promise<Draft[]> => {
   const db = getDatabase();
@@ -61,7 +53,8 @@ const isUnchanged = (before: Draft, now: Draft, question: QuestionKey) =>
   && (!isTailored(question) || JSON.stringify(before.tailored[question]) === JSON.stringify(now.tailored[question]));
 
 // Returns the draft after saving. Null means something changed since `checked` was read: read it again, and check again.
-export const saveAnswer = (checked: Draft, question: QuestionKey, answer: Answer): Promise<Draft | null> =>
+// `titles` are the lessons the learner added to a syllabus, which were judged with the answers.
+export const saveAnswer = (checked: Draft, question: QuestionKey, answer: Answer, titles: string[]): Promise<Draft | null> =>
   getDatabase().transaction(async (tx) => {
     // Locking the course makes other saves for it wait, so nothing can change between comparing and saving.
     const [course] = await tx
@@ -72,12 +65,18 @@ export const saveAnswer = (checked: Draft, question: QuestionKey, answer: Answer
     if (!course) return null;
     const now = toDraft(course, await tx.select().from(courseAnswers).where(eq(courseAnswers.courseId, course.id)));
     if (!isUnchanged(checked, now, question)) return null;
+    const [syllabus] = await tx.select({ content: syllabuses.content }).from(syllabuses).where(eq(syllabuses.courseId, course.id));
+    if (JSON.stringify(syllabus ? typedTitles(syllabus.content) : []) !== JSON.stringify(titles)) return null;
 
     const { selected, text } = answer;
     await tx
       .insert(courseAnswers)
       .values({ courseId: course.id, question, selected, text })
       .onConflictDoUpdate({ target: [courseAnswers.courseId, courseAnswers.question], set: { selected, text } });
+    // Work that started with the old answers is cancelled. The worker notices that its job is gone.
+    const old = now.answers[question];
+    const isSame = old?.text === answer.text && JSON.stringify(old.selected) === JSON.stringify(answer.selected);
+    if (!isSame) await tx.delete(generationJobs).where(eq(generationJobs.courseId, course.id));
     const saved: Draft = { ...now, answers: { ...now.answers, [question]: answer } };
     // The course itself also has a goal and a language, used wherever the course is shown.
     if (question === 'language') await tx.update(courses).set({ language: selected[0] }).where(eq(courses.id, course.id));
@@ -92,7 +91,7 @@ export const saveAnswer = (checked: Draft, question: QuestionKey, answer: Answer
     return saved;
   });
 
-// Saves the questions only if the goal they were written for is still the goal.
+// Saves the questions only if the goal they were written for is still the goal. Tells whether it did.
 export const saveTailored = (courseId: string, goal: string, questions: Partial<Record<TailoredKey, TailoredQuestion>>) =>
   getDatabase().transaction(async (tx) => {
     const [course] = await tx
@@ -100,7 +99,8 @@ export const saveTailored = (courseId: string, goal: string, questions: Partial<
       .from(courses)
       .where(and(eq(courses.id, courseId), eq(courses.status, 'onboarding'), goal ? eq(courses.goal, goal) : isNull(courses.goal)))
       .for('update');
-    if (!course) return;
+    if (!course) return false;
     const rows = Object.entries(questions).map(([question, tailored]) => ({ courseId, question, tailored }));
     await tx.insert(courseAnswers).values(rows).onConflictDoNothing();
+    return true;
   });

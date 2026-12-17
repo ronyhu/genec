@@ -1,0 +1,86 @@
+// The worker's side of the database. It works for every user, so it must never import current-user.
+import { and, asc, eq, lt, or, sql } from 'drizzle-orm';
+import type { Draft } from '@/core/onboarding';
+import { syllabusSchema, type JobProblem, type JobStage, type Syllabus } from '@/core/syllabus';
+import { getDatabase } from './client';
+import { courseAnswers, courses, generationJobs, syllabuses } from './schema';
+import { toDraft } from './to-draft';
+
+export type Job = typeof generationJobs.$inferSelect;
+const MAX_TRIES = 3;
+export const HISTORY = 20; // how many edits can be undone
+
+// Takes the oldest waiting job. One that failed before waits a little longer each time.
+// "skip locked" means that two workers never take the same one.
+export const takeJob = (retrySeconds: number): Promise<Job | null> =>
+  getDatabase().transaction(async (tx) => {
+    const [job] = await tx.select().from(generationJobs).where(and(eq(generationJobs.status, 'queued'), or(eq(generationJobs.tries, 0), lt(generationJobs.updatedAt, sql`now() - ${retrySeconds} * ${generationJobs.tries} * interval '1 second'`)))).orderBy(asc(generationJobs.createdAt)).limit(1).for('update', { skipLocked: true });
+    if (!job) return null;
+    const [taken] = await tx
+      .update(generationJobs)
+      .set({ status: 'running', stage: 'checking', tries: job.tries + 1, updatedAt: new Date() })
+      .where(eq(generationJobs.id, job.id))
+      .returning();
+    return taken;
+  });
+
+// Jobs left running by a worker that stopped go back to the queue. After a few times, something is wrong with the job itself.
+// A running worker updates its job at every stage, so an old time means that nobody is working on it.
+export const recoverJobs = async (before: Date) => {
+  const abandoned = and(eq(generationJobs.status, 'running'), lt(generationJobs.updatedAt, before));
+  await getDatabase()
+    .update(generationJobs)
+    .set({
+      status: sql`case when ${generationJobs.tries} >= ${MAX_TRIES} then 'failed' else 'queued' end`,
+      problem: sql`case when ${generationJobs.tries} >= ${MAX_TRIES} then 'unavailable' end`,
+      updatedAt: new Date(),
+    })
+    .where(abandoned);
+};
+
+const isMine = (job: Job) => and(eq(generationJobs.id, job.id), eq(generationJobs.status, 'running'), eq(generationJobs.tries, job.tries));
+
+// False when the job was cancelled, for example because an answer changed.
+export const setStage = async (job: Job, stage: JobStage) => {
+  const rows = await getDatabase().update(generationJobs).set({ stage, updatedAt: new Date() }).where(isMine(job)).returning({ id: generationJobs.id });
+  return rows.length > 0;
+};
+
+// For problems that usually pass, such as a busy Gemini. After the last try, the job fails.
+export const tryLater = (job: Job) =>
+  job.tries >= MAX_TRIES
+    ? failJob(job, 'unavailable')
+    : getDatabase().update(generationJobs).set({ status: 'queued', stage: null, updatedAt: new Date() }).where(isMine(job));
+
+export const keepResult = (job: Job, result: NonNullable<Job['result']>) =>
+  getDatabase().update(generationJobs).set({ result, stage: 'reviewing', updatedAt: new Date() }).where(isMine(job)).returning({ id: generationJobs.id });
+
+export const failJob = (job: Job, problem: JobProblem) =>
+  getDatabase().update(generationJobs).set({ status: 'failed', problem, ...(problem === 'not_allowed' ? { result: null } : {}), updatedAt: new Date() }).where(isMine(job));
+
+// When the worker is stopped in the middle, the job goes back to the queue and doesn't count as a try.
+export const releaseJob = (job: Job) =>
+  getDatabase().update(generationJobs).set({ status: 'queued', stage: null, tries: job.tries - 1, updatedAt: new Date() }).where(isMine(job));
+
+export const loadJobCourse = async (courseId: string): Promise<{ draft: Draft; syllabus: Syllabus | null; version: number } | null> => {
+  const db = getDatabase();
+  const [course] = await db.select({ id: courses.id, subject: courses.subject }).from(courses).where(and(eq(courses.id, courseId), eq(courses.status, 'onboarding')));
+  if (!course) return null;
+  const answers = await db.select().from(courseAnswers).where(eq(courseAnswers.courseId, courseId));
+  const [row] = await db.select({ content: syllabuses.content, version: syllabuses.version }).from(syllabuses).where(eq(syllabuses.courseId, courseId));
+  return { draft: toDraft(course, answers), syllabus: row ? syllabusSchema.parse(row.content) : null, version: row?.version ?? 0 };
+};
+
+// Saves the result and ends the job, unless it was cancelled in the meantime.
+export const finishJob = (job: Job, content: Syllabus, change: { summary: string; ids: string[] } | null) =>
+  getDatabase().transaction(async (tx) => {
+    await tx.select({ id: courses.id }).from(courses).where(eq(courses.id, job.courseId)).for('update'); // the same order of locks as the app
+    const done = await tx.delete(generationJobs).where(isMine(job)).returning({ id: generationJobs.id });
+    if (done.length === 0) return;
+    const [old] = await tx.select().from(syllabuses).where(eq(syllabuses.courseId, job.courseId));
+    const history = old ? [...old.history, old.content].slice(-HISTORY) : [];
+    await tx
+      .insert(syllabuses)
+      .values({ courseId: job.courseId, content, history, change })
+      .onConflictDoUpdate({ target: syllabuses.courseId, set: { content, history, change, version: sql`${syllabuses.version} + 1` } });
+  });
