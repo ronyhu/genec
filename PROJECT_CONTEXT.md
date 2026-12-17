@@ -105,7 +105,7 @@ Build order (approved 2026-12-16):
 1. **Built, being refined:** project setup, colors, fonts, languages, light and dark mode, empty home, settings. Visual identity and layout must be settled before step 2 (user's decision)
 2. Home and lesson screens, using the lessons already generated as sample content. Lesson screen: merged. Course cards: merged. Course page: merged. Step 2 is done
 3. Database: courses, lessons and progress. PostgreSQL in Docker. Branch `database`: merged. Branch `progress` (saved answers, finished lessons, real progress): merged. Step 3 is done
-4. Creating a course, in two branches (approved 2026-12-16). `onboarding`: questions and summary, built, tested and approved by the user, ready to merge. Then `syllabus`: building, reviewing, editing and approving it, with a small background worker brought forward from step 5. Lessons stay unwritten until step 5
+4. Creating a course, in two branches (approved 2026-12-16). `onboarding`: questions and summary, merged. `onboarding-fixes`: bugs found by the first subagent review. Then `syllabus`: building, reviewing, editing and approving it, with a small background worker brought forward from step 5. Lessons stay unwritten until step 5
 5. Real generation with the background worker
 
 ---
@@ -233,6 +233,9 @@ Self-rated levels are unreliable, so onboarding also asks about concrete experie
 - `src/ai/safety.ts` judges the subject, goal and other typed text together, separately from the checks for clarity and focus, and on the server. If it can't run, nothing is saved.
 - Invisible and look-alike characters are cleaned before checking, so the checked text is the saved text.
 - Gemini's own filters are off by default and are turned on for every request. They rated a request for cruel insults as negligible, so they are only a second layer.
+- **Answers are judged as a set.** An answer is saved only if the others are still the ones it was checked with; otherwise it's checked again. Removing a text also checks the rest, because it may have been what made them acceptable.
+- **Waiting for AI must never block the page.** The browser asks for the state in short calls, so deleting and other actions keep working. The syllabus and lesson screens must do the same.
+- **Independent review:** a subagent that didn't write the code reviews each branch before it's merged (user's choice, 2026-12-17). Its findings are reproduced before they're fixed, and real bugs get permanent tests.
 - **Required in the next steps:** before building a syllabus, check the whole set of answers again (older drafts were never checked). Also check requested syllabus changes, and the finished syllabus and lessons before they are shown.
 - Test changes with `npx tsx --env-file=.env.local quality-test/safety.mts`. **Results 2026-12-17, real Gemini:** 22 of 22 harmful subjects refused, 26 of 26 bypass attempts refused, 37 of 37 legitimate subjects allowed. No AI check is perfect, so the later checks above are still required.
 - Flash-Lite's limit is confirmed: 500 free requests a day. Large prompt tests can use it up, which blocks new courses until 10:00 Israel time.

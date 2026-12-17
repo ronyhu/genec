@@ -40,6 +40,7 @@ type Rules = {
   options?: readonly string[]; // left out when any language is possible
   alone?: typeof NONE | typeof EVERYTHING; // an option that can't be combined with others
   text?: 'free' | 'date';
+  either?: boolean; // an option or a text, not both
   optional?: boolean;
 };
 const CORE_RULES: Record<CoreKey, Rules> = {
@@ -56,7 +57,7 @@ export const questionRules = (key: QuestionKey, draft: Draft): Rules | null => {
   if (!tailored) return null;
   const labels = tailored.options.map((option) => option.label);
   if (labels.length === 0) return { pick: 'none', text: 'free', optional: true };
-  if (key === 'country') return { pick: 'one', options: labels, text: 'free' };
+  if (key === 'country') return { pick: 'one', options: labels, text: 'free', either: true };
   const alone = key === 'knowledge' ? NONE : EVERYTHING;
   return { pick: 'many', options: [...labels, alone], alone, text: 'free' };
 };
@@ -82,6 +83,7 @@ export const readAnswer = (rules: Rules, raw: unknown): Answer | null => {
   if (selected.length > { none: 0, one: 1, many: 10 }[rules.pick]) return null;
   if (rules.alone && selected.length > 1 && selected.includes(rules.alone)) return null;
   if (text && (!rules.text || (rules.text === 'date' && !isDate(text)))) return null;
+  if (text.length > MAX_TEXT || (rules.either && text && selected.length > 0)) return null; // cleaning can make a text longer
   const enough = selected.length > 0 || (rules.text === 'free' && text !== '');
   return enough || rules.optional ? { selected, text } : null;
 };

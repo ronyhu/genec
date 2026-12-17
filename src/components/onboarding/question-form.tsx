@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import type { Problem } from '@/app/new/actions';
 import { MAX_TEXT, type Answer } from '@/core/onboarding';
+import { isolate } from '@/core/text';
 import { CheckIcon } from '../icons';
 import type { Option, QuestionView } from './describe-question';
 
@@ -20,12 +22,13 @@ export const QuestionForm = ({ question, answer, subject, back, save }: {
   const [text, setText] = useState(answer?.text ?? '');
   const [problem, setProblem] = useState<Problem | 'failed' | null>(null);
   const [saving, startSaving] = useTransition();
-  const { pick, options, otherLanguages, alone, textKind, textLabel, optional, examples } = question;
+  const { pick, options, otherLanguages, alone, either, textKind, textLabel, optional, examples } = question;
   const typedText = text.trim();
   const complete = optional || selected.length > 0 || (textKind === 'free' && typedText !== '');
 
   const toggle = (value: string) => {
     setProblem(null);
+    if (either) setText('');
     if (pick === 'one') return setSelected([value]);
     if (selected.includes(value)) return setSelected(selected.filter((other) => other !== value));
     setSelected(value === alone ? [value] : [...selected.filter((other) => other !== alone), value]);
@@ -33,6 +36,7 @@ export const QuestionForm = ({ question, answer, subject, back, save }: {
   const type = (value: string) => {
     setProblem(null);
     setText(value);
+    if (either && value.trim()) setSelected([]);
   };
   const submit = (answerText: string) => {
     if (!complete || saving) return;
@@ -40,7 +44,8 @@ export const QuestionForm = ({ question, answer, subject, back, save }: {
       try {
         const result = await save({ selected, text: answerText });
         if (result) setProblem(result); // nothing comes back when we move to the next page
-      } catch {
+      } catch (error) {
+        unstable_rethrow(error); // moving to the next page arrives here too, and isn't a failure
         setProblem('failed');
       }
     });
@@ -90,10 +95,11 @@ export const QuestionForm = ({ question, answer, subject, back, save }: {
               rows={options.length ? 2 : 3}
               maxLength={MAX_TEXT}
               value={text}
+              dir={text ? 'auto' : undefined}
               aria-invalid={problem !== null}
               aria-describedby="answer-privacy answer-problem"
               onChange={(event) => type(event.target.value)}
-              className="resize-none rounded-xl border border-line-strong bg-panel px-4 py-3 text-base leading-relaxed outline-none focus:border-accent-ink focus:ring-4 focus:ring-accent/25"
+              className="resize-none rtl:text-right rounded-xl border border-line-strong bg-panel px-4 py-3 text-base leading-relaxed outline-none focus:border-accent-ink focus:ring-4 focus:ring-accent/25"
             />
             <p id="answer-privacy" className="text-sm text-pretty text-muted">{t('privacy')}</p>
           </div>
@@ -101,7 +107,7 @@ export const QuestionForm = ({ question, answer, subject, back, save }: {
         <div id="answer-problem" role="alert" className="empty:hidden">
           {problem && (
             <div className="flex flex-col gap-1 rounded-xl border border-accent-ink bg-panel p-4">
-              <p className="font-semibold">{t(`problems.${problem}.title`, { subject })}</p>
+              <p className="font-semibold">{t(`problems.${problem}.title`, { subject: isolate(subject) })}</p>
               <p className="text-[15px] leading-relaxed text-pretty text-muted">{t(`problems.${problem}.text`)}</p>
               {problem === 'repeat' && (
                 <button type="button" disabled={saving} onClick={() => submit('')} className="min-h-11 self-start text-[15px] font-semibold text-accent-ink underline underline-offset-4">{t('withoutGoal')}</button>

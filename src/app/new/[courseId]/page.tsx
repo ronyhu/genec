@@ -8,7 +8,7 @@ import { Panel } from '@/components/panel';
 import { nextQuestion, questionKeys, type QuestionKey } from '@/core/onboarding';
 import { getDraft } from '@/db/drafts';
 
-export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getTranslations('onboarding'))('newCourse') });
+export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getTranslations('onboarding'))('summary.title') });
 
 const SummaryPage = async ({ params }: PageProps<'/new/[courseId]'>) => {
   const draft = await getDraft((await params).courseId);

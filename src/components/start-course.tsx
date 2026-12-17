@@ -1,9 +1,11 @@
 'use client';
 
+import { unstable_rethrow } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import type { SubjectProblem } from '@/app/new/actions';
 import { MAX_SUBJECT } from '@/core/onboarding';
+import { isolate } from '@/core/text';
 
 // Compact: one line without suggestions, for people who already have courses.
 export const StartCourse = ({ label, compact, start }: { label: string; compact?: boolean; start: (subject: string, suggested?: boolean) => Promise<SubjectProblem> }) => {
@@ -25,10 +27,10 @@ export const StartCourse = ({ label, compact, start }: { label: string; compact?
     startTransition(async () => {
       try {
         const result = await start(value, suggested);
-        if (!result) return; // the questions are opening
         setProblem(result);
         setAsked(value);
-      } catch {
+      } catch (error) {
+        unstable_rethrow(error); // moving to the first question arrives here too, and isn't a failure
         setProblem({ problem: 'failed', suggestions: [] });
       }
     });
@@ -46,7 +48,7 @@ export const StartCourse = ({ label, compact, start }: { label: string; compact?
         {kind === 'too_broad' || kind === 'not_a_subject' ? (
           <div className="flex flex-col gap-3 rounded-xl border border-line bg-panel p-4 shadow-raised">
             <div>
-              <p className="font-semibold"><bdi>{t(`narrow.${kind}.title`, { subject: asked ?? '' })}</bdi></p>
+              <p className="font-semibold"><bdi>{t(`narrow.${kind}.title`, { subject: isolate(asked ?? '') })}</bdi></p>
               <p className="text-[15px] text-muted">{t(`narrow.${kind}.${suggestions.length ? 'text' : 'alone'}`)}</p>
             </div>
             <div className="flex flex-wrap gap-2 empty:hidden">
@@ -84,9 +86,10 @@ export const StartCourse = ({ label, compact, start }: { label: string; compact?
         <input
           id="subject"
           value={subject}
+          dir={subject ? 'auto' : undefined}
           maxLength={MAX_SUBJECT}
           onChange={(event) => change(event.target.value)}
-          className="h-full min-w-0 flex-1 bg-transparent text-base outline-none"
+          className="h-full min-w-0 flex-1 bg-transparent text-base outline-none rtl:text-right"
         />
         <button
           disabled={!subject.trim() || starting}
