@@ -55,6 +55,13 @@ export const getCourses = () => loadCourses();
 
 export const getCourse = cache(async (courseId: string) => (isId(courseId) ? (await loadCourses(courseId))[0] ?? null : null));
 
+// Permanent: the database deletes everything below the course with it. Unfinished courses have deleteDraft.
+export const deleteCourse = async (courseId: string) => {
+  if (!isId(courseId)) return;
+  const user = await getCurrentUser();
+  await getDatabase().delete(courses).where(and(eq(courses.id, courseId), eq(courses.userId, user.id), eq(courses.status, 'active')));
+};
+
 export const toExercise = ({ id, type, content }: typeof exercises.$inferSelect) => ({ ...content, id, type });
 
 // Call this only for a lesson that belongs to a course from getCourse, which checks whose course it is.

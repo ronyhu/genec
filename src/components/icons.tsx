@@ -53,6 +53,14 @@ export const ArrowIcon = ({ className = '' }: { className?: string }) => (
   </svg>
 );
 
+export const MoreIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" {...shared} fill="currentColor" stroke="none">
+    <circle cx="3.5" cy="9" r="1.5" />
+    <circle cx="9" cy="9" r="1.5" />
+    <circle cx="14.5" cy="9" r="1.5" />
+  </svg>
+);
+
 export const CrossIcon = () => (
   <svg width="18" height="18" viewBox="0 0 18 18" strokeWidth="2.2" {...shared}>
     <path d="M5 5l8 8M13 5l-8 8" />
