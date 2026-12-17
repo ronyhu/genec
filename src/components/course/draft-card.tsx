@@ -11,10 +11,11 @@ import { CourseMenu } from './course-menu';
 export const DraftCard = async ({ draft, syllabus }: { draft: Draft; syllabus?: SyllabusStatus }) => {
   const t = await getTranslations('home.draft');
   const tStage = await getTranslations('syllabus.building');
-  const { stage = null, again = false } = syllabus?.state === 'building' ? syllabus : {};
+  const { stage = null, slow = false } = syllabus?.state === 'building' ? syllabus : {};
   const describe = (state: SyllabusStatus['state']) => {
     if (state !== 'building') return t(`syllabus.${state}`);
-    return stage ? tStage(stage) : t(again ? 'syllabus.again' : 'syllabus.waiting');
+    if (slow) return t('syllabus.slow');
+    return stage ? tStage(stage) : t('syllabus.waiting');
   };
   const answered = countAnswered(draft);
   const total = questionKeys(draft).length;
@@ -35,7 +36,7 @@ export const DraftCard = async ({ draft, syllabus }: { draft: Draft; syllabus?: 
         </svg>
         {stage && (
           <div className="flex flex-col gap-1.5 self-end">
-            <p className="text-sm text-muted">{t(again ? 'syllabus.stepAgain' : 'syllabus.step', { step: STAGES.indexOf(stage) + 1, total: STAGES.length })}</p>
+            <p className="text-sm text-muted">{t('syllabus.step', { step: STAGES.indexOf(stage) + 1, total: STAGES.length })}</p>
             <ProgressBar completed={STAGES.indexOf(stage)} total={STAGES.length} working />
           </div>
         )}

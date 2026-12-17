@@ -282,7 +282,7 @@ Self-rated levels are unreliable, so onboarding also asks about concrete experie
 - Changing an answer cancels a syllabus that's being built. An existing one stays, and can be built again and undone.
 - Temporary failures are tried 3 times. At the daily limit, "try again" is disabled until the reset.
 - **Busy Gemini (2026-12-17):** on that day the simpler model answered 503 to most requests for a syllabus. The worker now tries up to 10 times with growing waits (30 seconds, 2 minutes, then 5), with up to 3 writing requests each time. The better model gets 4 tries of one writing request, because of its 20 a day. The numbers are in `src/db/jobs.ts` and `src/ai/syllabus.ts`.
-- Waiting between tries must look different from giving up: it says that work goes on and when the next try is, and has no buttons. Every failed request is logged with its model.
+- **Between tries nothing may look stopped (user's requirement).** The step and the bar keep their place and keep moving, on the syllabus screen and on Home, with a note that it's taking longer than usual and when the next try is. Giving up looks different and has buttons. Every failed request is logged with its model.
 - Interface text inside `<bdi>` that can start with a Latin word, such as "Gemini", needs an explicit `dir`. Otherwise Hebrew sentences come out in the wrong order.
 - **Approval judges exactly what will be created**, with all the learner's texts, and only the version on the screen can be approved or undone (`syllabuses.version`).
 - A syllabus that was written but not reviewed yet is kept in `generation_jobs.result`, never shown, so a failed review doesn't cost another Hydrogen request.

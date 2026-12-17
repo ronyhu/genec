@@ -33,8 +33,9 @@ export const getLatestSyllabus = async (draft: Draft): Promise<SyllabusState> =>
 };
 export const getSyllabus = cache(getLatestSyllabus);
 
-// Without a stage, the work waits to start, or to start again.
-export type SyllabusStatus = { state: 'building'; stage: JobStage | null; again: boolean } | { state: 'failed' | 'ready' };
+// Without a stage, the work waits to start. `slow` means that a try failed and it's taking longer: the work goes on,
+// also between two tries, so the progress stays as it is.
+export type SyllabusStatus = { state: 'building'; stage: JobStage | null; slow: boolean } | { state: 'failed' | 'ready' };
 
 // For the cards on the home page.
 export const getSyllabusStatuses = async (drafts: Draft[]) => {
@@ -51,7 +52,7 @@ export const getSyllabusStatuses = async (drafts: Draft[]) => {
   for (const { id, ready, kind, status, stage, tries } of rows) {
     const busy = status === 'queued' || status === 'running';
     // Like the syllabus screen: a change that's still being made doesn't hide the syllabus, but building a new one does.
-    if (busy && (kind === 'syllabus' || !ready)) statuses.set(id, { state: 'building', stage: status === 'running' ? stage : null, again: (tries ?? 0) > (status === 'running' ? 1 : 0) });
+    if (busy && (kind === 'syllabus' || !ready)) statuses.set(id, { state: 'building', stage: status === 'queued' && (tries ?? 0) <= 0 ? null : stage ?? 'checking', slow: (tries ?? 0) > (status === 'running' ? 1 : 0) });
     else if (ready) statuses.set(id, { state: 'ready' });
     else if (status === 'failed') statuses.set(id, { state: 'failed' });
   }

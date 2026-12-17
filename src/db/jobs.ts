@@ -36,9 +36,10 @@ export const takeJob = (): Promise<Job | null> =>
   getDatabase().transaction(async (tx) => {
     const [job] = await tx.select().from(generationJobs).where(and(eq(generationJobs.status, 'queued'), or(eq(generationJobs.tries, 0), hasWaited))).orderBy(asc(generationJobs.createdAt)).limit(1).for('update', { skipLocked: true });
     if (!job) return null;
+    // Another try keeps the stage it reached, although it first checks the answers again. Otherwise the progress would jump back.
     const [taken] = await tx
       .update(generationJobs)
-      .set({ status: 'running', stage: 'checking', tries: job.tries + 1, updatedAt: new Date() })
+      .set({ status: 'running', stage: job.stage ?? 'checking', tries: job.tries + 1, updatedAt: new Date() })
       .where(eq(generationJobs.id, job.id))
       .returning();
     return taken;
