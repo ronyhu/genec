@@ -180,6 +180,7 @@ test('only the version on the screen can be approved or undone', async ({ page, 
   await other.getByRole('button', { name: 'להסיר: שיעור ג' }).click();
   await expect(undo(other)).toBeEnabled();
   await expect(other.getByText('3 שיעורים ופרויקט מסכם')).toBeVisible();
+  await expect(approve(other)).toBeEnabled(); // the edit is shown before it's saved, and this waits for the save
   await other.reload();
   await expect(lessons(other)).toHaveCount(3);
   await approve(page).click();

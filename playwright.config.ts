@@ -11,10 +11,11 @@ export default defineConfig({
   projects: [
     { name: 'empty', testMatch: 'preferences.spec.ts' },
     { name: 'seed', testMatch: 'seed.setup.ts', dependencies: ['empty'] },
-    { name: 'courses', testIgnore: ['preferences.spec.ts', 'seed.setup.ts', 'progress.spec.ts', 'onboarding.spec.ts', 'syllabus.spec.ts'], dependencies: ['seed'] },
+    { name: 'courses', testIgnore: ['preferences.spec.ts', 'seed.setup.ts', 'progress.spec.ts', 'onboarding.spec.ts', 'syllabus.spec.ts', 'delete.spec.ts'], dependencies: ['seed'] },
     { name: 'progress', testMatch: 'progress.spec.ts', dependencies: ['courses'] }, // last, because it changes the courses
     { name: 'onboarding', testMatch: 'onboarding.spec.ts', dependencies: ['progress'] }, // adds courses
     { name: 'syllabus', testMatch: 'syllabus.spec.ts', dependencies: ['onboarding'] },
+    { name: 'delete', testMatch: 'delete.spec.ts', dependencies: ['syllabus'] }, // alone and last, because it hides the other courses for a moment
   ],
   webServer: [{ command: 'tsx tests/fake-gemini.mts', url: `http://localhost:${FAKE_GEMINI_PORT}` }, {
     command: 'docker compose up --detach --wait && tsx tests/prepare.mts && next build && concurrently --kill-others "next start --port 3100" "tsx src/worker/index.mts"',
