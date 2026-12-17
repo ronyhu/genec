@@ -1,4 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
+import { eq, inArray } from 'drizzle-orm';
+import { connect } from '../src/db/client';
+import { LOCAL_USER_ID } from '../src/db/local-user';
+import { courses, generationJobs, syllabuses, users } from '../src/db/schema';
+import { TEST_DATABASE_URL } from './database';
+
+const db = connect(TEST_DATABASE_URL);
+const added: string[] = [];
+// After every test, because home keeps updating while any course is still being built.
+test.afterEach(async () => {
+  if (added.length) await db.delete(courses).where(inArray(courses.id, added));
+  added.length = 0;
+});
+test.afterAll(() => db.$client.end());
 
 const next = (page: Page) => page.getByRole('button', { name: 'להמשיך', exact: true }).click();
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -30,6 +44,9 @@ const build = async (page: Page, subject: string, goal?: string) => {
   await expect(title(page)).toHaveText(`קורס ${subject}`, { timeout: 20_000 });
 };
 const lessons = (page: Page) => page.getByRole('main').getByRole('heading', { level: 3 });
+const SLOW = 'עדיין עובדים על זה ברקע. זה לוקח יותר מהרגיל';
+const READY = 'תוכנית הלימודים מחכה לכם';
+const card = (page: Page, subject: string) => page.locator('article').filter({ hasText: subject });
 const undo = (page: Page) => page.getByRole('button', { name: 'לבטל שינוי אחרון' });
 
 test('a syllabus is built in the background, shaped and approved', async ({ page }) => {
@@ -108,10 +125,10 @@ test('a syllabus that drifts into something harmful is never shown', async ({ pa
 test('at the daily limit, trying again waits for the reset', async ({ page }) => {
   await reachSummary(page, 'עומס');
   await page.getByRole('button', { name: 'לבנות תוכנית לימודים' }).click();
-  await expect(page.getByText(/הגענו למכסה היומית.*החל מ-.*\d\d:00/)).toBeVisible({ timeout: 20_000 });
+  await expect(title(page)).toHaveText(/^הבנייה נעצרה עד (היום|מחר) ב-\d\d:00$/, { timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'לנסות שוב' })).toBeDisabled();
   await page.goto('/');
-  await expect(page.getByRole('article').filter({ hasText: 'עומס' })).toContainText('תוכנית הלימודים לא נבנתה');
+  await expect(page.getByRole('article').filter({ hasText: 'עומס' })).toContainText('אפשר להמשיך כבר עכשיו עם מודל פשוט יותר');
   await page.getByRole('article').filter({ hasText: 'עומס' }).click();
   await page.getByRole('button', { name: 'להמשיך עם מודל פשוט יותר' }).click(); // only when the learner chooses it
   await expect(title(page)).toHaveText('קורס עומס', { timeout: 20_000 });
@@ -136,6 +153,13 @@ test('the syllabus fits a phone', async ({ page }) => {
 test('a short failure is tried again without asking the learner', async ({ page }) => {
   await build(page, 'הפסקה זמנית');
   await expect(lessons(page)).toHaveCount(4);
+});
+
+test('a busy Gemini is tried several times, and the page says that the work goes on', async ({ page }) => {
+  await reachSummary(page, 'פקק תנועה');
+  await page.getByRole('button', { name: 'לבנות תוכנית לימודים' }).click();
+  await expect(page.getByText(SLOW)).toBeVisible({ timeout: 20_000 });
+  await expect(title(page)).toHaveText('קורס פקק תנועה', { timeout: 20_000 });
 });
 
 const addLesson = async (page: Page, name: string) => {
@@ -180,6 +204,7 @@ test('only the version on the screen can be approved or undone', async ({ page, 
   await other.getByRole('button', { name: 'להסיר: שיעור ג' }).click();
   await expect(undo(other)).toBeEnabled();
   await expect(other.getByText('3 שיעורים ופרויקט מסכם')).toBeVisible();
+  await expect(approve(other)).toBeEnabled(); // the edit is shown before it's saved, and this waits for the save
   await other.reload();
   await expect(lessons(other)).toHaveCount(3);
   await approve(page).click();
@@ -193,7 +218,20 @@ test('a syllabus is written once, even when only its review failed', async ({ pa
   test.setTimeout(60_000);
   await reachSummary(page, 'ביקורת סרטים');
   await page.getByRole('button', { name: 'לבנות תוכנית לימודים' }).click();
-  await expect(title(page)).toHaveText('קורס ביקורת סרטים', { timeout: 40_000 });
+  await expect(title(page)).toHaveText('בונים את תוכנית הלימודים שלכם');
+  // The whole way, with a failed try and a new one, seen from home: the progress never goes back or disappears.
+  await page.goto('/');
+  const steps: number[] = [];
+  let text = '';
+  while (!text.includes(READY)) {
+    text = (await card(page, 'ביקורת סרטים').textContent()) ?? '';
+    if (!text.includes(READY)) steps.push(Number(text.match(/שלב (\d)/)?.[1] ?? 0)); // 0 is only before it starts
+    await page.waitForTimeout(100);
+  }
+  expect(Math.max(...steps)).toBeGreaterThan(0); // a short step can pass between two updates of the page
+  expect(steps).toEqual(steps.toSorted());
+  await card(page, 'ביקורת סרטים').click();
+  await expect(title(page)).toHaveText('קורס ביקורת סרטים');
 });
 
 test('saving the same answer keeps the work going, and slow checks do not block the page', async ({ page }) => {
@@ -210,3 +248,235 @@ test('saving the same answer keeps the work going, and slow checks do not block 
   await expect(page.getByRole('button', { name: 'להסיר: שיעור א' })).toBeDisabled(); // an edit now would be lost
   await expect(page).toHaveURL(/\/courses\//, { timeout: 15_000 });
 });
+
+// The worker takes queued jobs, and recovers running ones that are old. It leaves these alone: running ones that are
+// new, and queued ones whose time is still far away.
+const LATER = new Date(Date.now() + 3600_000);
+const addBuilding = async (subject: string, job: Partial<typeof generationJobs.$inferInsert> = {}) => {
+  const [course] = await db.insert(courses).values({ userId: LOCAL_USER_ID, title: subject, subject, language: 'he', status: 'onboarding' }).returning();
+  added.push(course.id);
+  await db.insert(generationJobs).values({ courseId: course.id, kind: 'syllabus', status: 'running', stage: 'checking', tries: 1, ...job });
+  return course.id;
+};
+const updateJob = (id: string, job: Partial<typeof generationJobs.$inferInsert>) => db.update(generationJobs).set({ updatedAt: new Date(), ...job }).where(eq(generationJobs.courseId, id));
+// What the worker does when it's done, also in one step.
+const finish = (id: string) => db.transaction(async (tx) => {
+  await tx.delete(generationJobs).where(eq(generationJobs.courseId, id));
+  await tx.insert(syllabuses).values({ courseId: id, content: { title: 'קורס', modules: [{ id: 'm', title: 'מודול', reason: '', lessons: [{ id: 'l', title: 'שיעור', description: '', depth: 'normal', typed: false }] }], project: { title: 'פרויקט', brief: '' } } });
+});
+
+const MINUTE = 60_000;
+const ago = (ms: number) => new Date(Date.now() - ms);
+const main = (page: Page) => page.getByRole('main');
+const step = (page: Page, name: string) => main(page).getByRole('listitem').getByText(name);
+// Nothing that looks like an error, and nothing to press.
+const expectNoProblem = async (page: Page) => {
+  await expect(main(page).getByRole('alert')).toHaveCount(0);
+  await expect(main(page).getByRole('button', { name: /לנסות שוב|מודל פשוט יותר/ })).toHaveCount(0);
+  await expect(main(page)).not.toContainText(/לא הצלחנו|נעצרה|לא הגיב|הניסיון הבא/);
+};
+
+test('from one try to the next nothing stops or goes back, and giving up looks different', async ({ page }) => {
+  const id = await addBuilding('טוויה', { stage: 'writing' });
+  await page.goto(`/new/${id}/syllabus`);
+  const writing = step(page, 'מתכננים את המודולים והשיעורים');
+  await expect(writing).toHaveCSS('animation-name', 'pulse');
+  await expectNoProblem(page);
+  const top = (await writing.boundingBox())!.y;
+  for (const job of [{ status: 'queued', updatedAt: LATER }, { status: 'running', tries: 2 }, { status: 'queued', updatedAt: LATER }] as const) {
+    await updateJob(id, job);
+    await expect(main(page)).toContainText(SLOW);
+    await expect(main(page)).toContainText('אין צורך לעשות כלום');
+    await expect(title(page)).toHaveText('בונים את תוכנית הלימודים שלכם');
+    await expect(writing).toHaveCSS('animation-name', 'pulse');
+    expect((await writing.boundingBox())!.y).toBe(top); // the notice doesn't move the steps
+    await expectNoProblem(page);
+  }
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await updateJob(id, { status: 'failed', problem: 'unavailable' });
+  await expect(title(page)).toHaveText('לא הצלחנו לבנות את התוכנית');
+  await expect(page.getByRole('button', { name: 'לנסות שוב' })).toBeEnabled();
+  await expect(main(page)).not.toContainText(SLOW);
+  await page.goto('/');
+  await expect(card(page, 'טוויה')).toContainText('תוכנית הלימודים לא נבנתה. אפשר לנסות שוב');
+});
+
+// A job with -1 tries doesn't exist in reality. Here it means "not tried yet" without being taken by the worker.
+test('work that waits for its turn says that it starts by itself', async ({ page }) => {
+  const id = await addBuilding('קליעה', { status: 'queued', stage: null, tries: -1, updatedAt: ago(MINUTE) });
+  await page.goto(`/new/${id}/syllabus`);
+  await expect(main(page)).toContainText('העבודה תתחיל מעצמה כשיגיע תורה. אין צורך לעשות כלום');
+  await expect(step(page, 'עוברים על התשובות שלכם')).toHaveCSS('animation-name', 'pulse');
+  await expectNoProblem(page);
+  await page.goto('/');
+  await expect(card(page, 'קליעה')).toContainText('העבודה על התוכנית בתור ותתחיל מעצמה');
+});
+
+test('when nobody works on it, the page does not pretend, and says that it goes on by itself', async ({ page }) => {
+  const id = await addBuilding('גילוף', { status: 'queued', stage: 'writing', tries: -1, updatedAt: ago(20 * MINUTE) });
+  await page.goto(`/new/${id}/syllabus`);
+  await expect(title(page)).toHaveText('העבודה על התוכנית מושהית כרגע');
+  await expect(main(page)).toContainText('היא תמשיך מעצמה');
+  await expect(step(page, 'מתכננים את המודולים והשיעורים')).toHaveCSS('animation-name', 'none');
+  await page.goto('/');
+  await expect(card(page, 'גילוף')).toContainText('מושהית כרגע ותמשיך מעצמה');
+  await expect(card(page, 'גילוף')).toContainText('שלב 2 מתוך 3');
+});
+
+test('the daily limit says until when, what is saved, and whether the simpler model can help', async ({ page }) => {
+  const id = await addBuilding('חריטה', { status: 'failed', problem: 'daily_limit', stage: 'writing' });
+  await page.goto(`/new/${id}/syllabus`);
+  await expect(title(page)).toHaveText(/^הבנייה נעצרה עד (היום|מחר) ב-\d\d:00$/);
+  await expect(main(page)).toContainText('כל מה שעשיתם נשמר');
+  await expect(page.getByRole('button', { name: 'לנסות שוב' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'להמשיך עם מודל פשוט יותר' })).toBeEnabled();
+  await expect(main(page)).toContainText('כך אפשר להמשיך כבר עכשיו');
+
+  await updateJob(id, { stage: 'checking' }); // the simpler model itself is at its limit
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'לנסות שוב' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'להמשיך עם מודל פשוט יותר' })).toHaveCount(0);
+  await page.goto('/');
+  await expect(card(page, 'חריטה')).toContainText('הבנייה נעצרה עד');
+  await expect(card(page, 'חריטה')).not.toContainText('מודל פשוט יותר');
+
+  await updateJob(id, { updatedAt: ago(25 * 60 * MINUTE) });
+  await page.reload();
+  await expect(card(page, 'חריטה')).toContainText('הבנייה נעצרה, ועכשיו אפשר להמשיך אותה');
+  await page.goto(`/new/${id}/syllabus`);
+  await expect(title(page)).toHaveText('אפשר להמשיך לבנות את התוכנית');
+  await expect(page.getByRole('button', { name: 'לנסות שוב' })).toBeEnabled();
+});
+
+test('a syllabus that is not allowed asks to check the answers', async ({ page }) => {
+  const id = await addBuilding('דיג', { status: 'failed', problem: 'not_allowed', stage: 'reviewing' });
+  await page.goto('/');
+  await expect(card(page, 'דיג')).toContainText('תוכנית הלימודים לא נבנתה. כדאי לבדוק את התשובות');
+  await page.goto(`/new/${id}/syllabus`);
+  await expect(main(page)).toContainText('בדקו את התשובות');
+  await expect(page.getByRole('button', { name: 'להמשיך עם מודל פשוט יותר' })).toHaveCount(0);
+});
+
+test('after the last try the learner decides, and can choose the simpler model', async ({ page }) => {
+  const id = await addBuilding('סתימה', { status: 'queued', stage: null, tries: 3, updatedAt: new Date(Date.now() - 3600_000) });
+  await page.goto(`/new/${id}/syllabus`);
+  await expect(title(page)).toHaveText('לא הצלחנו לבנות את התוכנית', { timeout: 20_000 });
+  await expect(page.getByText('Gemini לא הגיב')).toHaveCSS('direction', 'rtl'); // although it starts with a Latin word
+  await expect(page.getByRole('button', { name: 'לנסות שוב' })).toBeEnabled();
+  await page.getByRole('button', { name: 'להמשיך עם מודל פשוט יותר' }).click();
+  await expect(title(page)).toHaveText('קורס סתימה', { timeout: 20_000 });
+});
+
+test('home shows the progress of each syllabus, and updates by itself', async ({ page }) => {
+  const first = await addBuilding('אריגה');
+  const second = await addBuilding('קליעת סלים', { stage: 'reviewing' });
+  await page.goto('/');
+  await expect(card(page, 'אריגה')).toContainText('שלב 1 מתוך 3');
+  await expect(card(page, 'אריגה')).toContainText('עוברים על התשובות שלכם');
+  await expect(card(page, 'קליעת סלים')).toContainText('שלב 3 מתוך 3');
+  const height = (await card(page, 'אריגה').boundingBox())!.height;
+
+  // Opened now, and still open after everything below.
+  await page.getByLabel('מה עוד תרצו ללמוד?').fill('נושא חצי כתוב');
+  await card(page, 'אריגה').getByRole('button', { name: 'פעולות נוספות' }).click();
+  const item = card(page, 'אריגה').getByRole('button', { name: 'מחיקת הקורס' });
+  await item.focus();
+
+  await updateJob(first, { stage: 'writing' });
+  await expect(card(page, 'אריגה')).toContainText('שלב 2 מתוך 3');
+  await expect(card(page, 'אריגה').getByRole('status')).toContainText('מתכננים את המודולים והשיעורים');
+  await expect(card(page, 'קליעת סלים')).toContainText('שלב 3 מתוך 3');
+  await finish(first);
+  await expect(card(page, 'אריגה')).toContainText(READY);
+  await expect(card(page, 'אריגה')).not.toContainText('שלב');
+  expect((await card(page, 'אריגה').boundingBox())!.height).toBe(height);
+
+  await updateJob(second, { status: 'failed', problem: 'unavailable' }); // still updating, because this one was being built
+  await expect(card(page, 'קליעת סלים')).toContainText('תוכנית הלימודים לא נבנתה. אפשר לנסות שוב');
+  await expect(card(page, 'קליעת סלים')).not.toContainText('שלב');
+  await expect(item).toBeVisible();
+  await expect(item).toBeFocused();
+  await expect(page.getByLabel('מה עוד תרצו ללמוד?')).toHaveValue('נושא חצי כתוב');
+});
+
+test('home stops asking when nothing is being built', async ({ page }) => {
+  const id = await addBuilding('תפירה');
+  await page.goto('/');
+  await expect(card(page, 'תפירה')).toContainText('שלב 1 מתוך 3');
+  await finish(id);
+  await expect(card(page, 'תפירה')).toContainText(READY);
+  await page.waitForTimeout(1000); // a request that already started may still end
+  let requests = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/') requests += 1;
+  });
+  await page.waitForTimeout(5000);
+  expect(requests).toBe(0);
+});
+
+test('the delete dialog stays open while home updates', async ({ page }) => {
+  const id = await addBuilding('צורפות');
+  await page.goto('/');
+  await card(page, 'צורפות').getByRole('button', { name: 'פעולות נוספות' }).click();
+  await card(page, 'צורפות').getByRole('button', { name: 'מחיקת הקורס' }).click();
+  const keep = page.getByRole('dialog').getByRole('button', { name: 'להשאיר' });
+  await expect(keep).toBeFocused();
+  await updateJob(id, { stage: 'writing' });
+  await expect(card(page, 'צורפות')).toContainText('שלב 2 מתוך 3');
+  await finish(id);
+  await expect(card(page, 'צורפות')).toContainText(READY);
+  await expect(keep).toBeFocused();
+});
+
+test('home keeps the progress between two tries, and shows no bar before the first', async ({ page }) => {
+  await addBuilding('נפחות', { status: 'queued', stage: null, tries: -1, updatedAt: LATER });
+  const id = await addBuilding('זכוכית', { stage: 'reviewing' });
+  await page.goto('/');
+  await expect(card(page, 'נפחות')).toContainText('העבודה על התוכנית בתור ותתחיל מעצמה');
+  await expect(card(page, 'נפחות')).not.toContainText('שלב');
+  await expect(card(page, 'זכוכית')).toContainText('שלב 3 מתוך 3');
+  await updateJob(id, { status: 'queued', updatedAt: LATER });
+  await expect(card(page, 'זכוכית')).toContainText(SLOW);
+  await expect(card(page, 'זכוכית')).toContainText('שלב 3 מתוך 3');
+});
+
+test('a change to a syllabus shows its progress, and a failed one says that the syllabus is still there', async ({ page }) => {
+  const id = await addBuilding('דפוס');
+  await finish(id);
+  await db.insert(generationJobs).values({ courseId: id, kind: 'change', request: 'יותר תרגול', status: 'running', stage: 'writing', tries: 1 });
+  await page.goto('/');
+  await expect(card(page, 'דפוס')).toContainText('מעדכנים את תוכנית הלימודים: שלב 2 מתוך 3');
+  await page.goto(`/new/${id}/syllabus`);
+  await expect(main(page)).toContainText('מעדכנים את התוכנית');
+  await expect(lessons(page)).toHaveCount(1); // the syllabus stays on the screen
+  await updateJob(id, { status: 'queued', updatedAt: LATER });
+  await expect(main(page)).toContainText(SLOW);
+  await expect(main(page).getByRole('button', { name: 'לנסות שוב' })).toHaveCount(0);
+  await expect(main(page)).not.toContainText(/לא עודכנה|הניסיון הבא/);
+  await updateJob(id, { status: 'failed', problem: 'unavailable' });
+  await expect(main(page)).toContainText('התוכנית לא עודכנה');
+  await expect(main(page)).toContainText('יותר תרגול');
+  await expect(main(page).getByRole('button', { name: 'לנסות שוב' })).toBeEnabled();
+  await page.goto('/');
+  await expect(card(page, 'דפוס')).toContainText('התוכנית מוכנה, אבל העדכון האחרון לא הצליח');
+
+  await updateJob(id, { kind: 'syllabus', status: 'running', problem: null });
+  await page.reload();
+  await expect(card(page, 'דפוס')).toContainText('בונים את תוכנית הלימודים: שלב 2 מתוך 3');
+});
+
+for (const locale of ['he', 'en'] as const) {
+  test(`the progress fits a phone, in ${locale}`, async ({ page }) => {
+    await addBuilding(`Batik ${locale}`, { stage: 'writing' });
+    await db.update(users).set({ locale }).where(eq(users.id, LOCAL_USER_ID));
+    try {
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.goto('/');
+      await expect(card(page, `Batik ${locale}`)).toContainText(locale === 'he' ? 'שלב 2 מתוך 3' : 'step 2 of 3');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    } finally {
+      await db.update(users).set({ locale: 'he' }).where(eq(users.id, LOCAL_USER_ID));
+    }
+  });
+}

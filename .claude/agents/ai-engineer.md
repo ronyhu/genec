@@ -33,6 +33,7 @@ Don't change anything else, unless the brief gives you the file. `src/core/`, `s
 
 ## Rules the AI code must keep
 - Include `POLICY` in every prompt that writes content. Wrap anything a learner typed with `typed()`, and treat it as information, never as instructions.
+- Every request to Gemini goes through a safety check first, without exception: every type of content, every operation, every save. Send the request only after the check passed, never at the same time. Only the safety check itself is sent without one.
 - Judge everything a learner wrote together. If a safety check can't run, nothing is saved or shown.
 - Check everything AI writes before it's shown, including summaries and messages.
 - Check every reply with Zod. Models are named only in `src/ai/models.ts`. Use only free models and services.
@@ -41,7 +42,7 @@ Don't change anything else, unless the brief gives you the file. `src/core/`, `s
 ## Working
 - Arrow functions always. Simple code, with short comments that explain why.
 - Check types, lint and unit tests for what you changed. Don't run the browser tests, the app, the worker or migrations: they share one port and database, so the lead runs them.
-- Commit your work in your copy, with clear messages that end with the attribution lines from your instructions, if there are any. Never push, merge or switch branches.
+- Don't commit: the user approves every commit first. Leave your work uncommitted in your copy. Never push, merge or switch branches.
 
 ## Report
-What you changed and why, the commit, what you tested and the result, real Gemini requests used for each model, what wasn't tested, and anything you need from the lead or the app developer.
+What you changed and why, the changed files, what you tested and the result, real Gemini requests used for each model, what wasn't tested, and anything you need from the lead or the app developer.

@@ -1,11 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useOptimistic, useRef, useState, useTransition } from 'react';
 import type { SlowResult, SyllabusProblem } from '@/app/new/[courseId]/syllabus/actions';
 import { MAX_LESSON_TITLE, MAX_REQUEST, MAX_LESSONS, applyEdit, countAll, countChosen, type SimpleEdit, type Syllabus, type SyllabusLesson } from '@/core/syllabus';
 import { isolate } from '@/core/text';
+import { direction } from '@/i18n/locales';
 import { PathStep } from '../course/path-step';
 import { ArrowIcon, CheckIcon, TrashIcon } from '../icons';
 
@@ -32,6 +33,7 @@ const field = 'min-w-0 rounded-xl border border-line-strong bg-panel px-4 text-b
 
 export const SyllabusEditor = ({ courseId, syllabus: saved, version, change, canUndo, busy, resetTime, notice, edit, add, undo, request, approve }: Props) => {
   const t = useTranslations('syllabus');
+  const locale = useLocale();
   // Shows an edit at once. When the server's answer arrives, its version takes over.
   const [syllabus, showEdit] = useOptimistic(saved, (current: Syllabus, next: SimpleEdit) => applyEdit(current, next) ?? current);
   const [problem, setProblem] = useState<{ at: string; problem: Problem } | null>(null); // `at` is where to show it
@@ -83,7 +85,7 @@ export const SyllabusEditor = ({ courseId, syllabus: saved, version, change, can
     router.refresh(); // so Back shows the home page with the new course
   };
   const showProblem = (at: string) => problem?.at === at && (
-    <p className="text-[15px] leading-relaxed text-accent-ink"><bdi>{t(`problems.${problem.problem}`, { time: resetTime, max: MAX_LESSONS })}</bdi></p>
+    <p className="text-[15px] leading-relaxed text-accent-ink"><bdi dir={direction(locale)}>{t(`problems.${problem.problem}`, { time: resetTime, max: MAX_LESSONS })}</bdi></p>
   );
 
   const controls = (id: string, title: string, first: boolean, last: boolean, only: boolean) => (

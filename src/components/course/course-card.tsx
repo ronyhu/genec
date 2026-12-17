@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { countLessons, courseProgress, suggestLesson, type Course } from '@/core/course';
 import { direction } from '@/i18n/locales';
 import { ChevronIcon } from '../icons';
+import { CourseMenu } from './course-menu';
 import { smoothPath, type Point } from '../smooth-path';
 
 // The whole card is clickable: the title link stretches over it, so screen readers hear one link and not three.
@@ -15,13 +16,17 @@ export const CourseCard = async ({ course }: { course: Course }) => {
     <article
       lang={course.language}
       dir={direction(course.language)}
-      className="group relative flex flex-col overflow-hidden rounded-[14px] border border-line bg-panel shadow-raised transition hover:border-line-strong has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-ink motion-safe:hover:-translate-y-0.5"
+      className="group relative flex flex-col overflow-hidden rounded-[14px] border border-line bg-panel shadow-raised transition hover:border-line-strong has-[a:focus-visible]:outline-3 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-accent-ink motion-safe:hover:-translate-y-0.5"
     >
       <CourseRoutes seed={course.id} progress={progress.completed / Math.max(progress.total, 1)} />
       <div className="flex flex-1 flex-col gap-1.5 p-5">
-        <h2 className="font-heading text-lg leading-snug font-semibold text-balance">
-          <Link href={`/courses/${course.id}`} className="outline-none after:absolute after:inset-0">{course.title}</Link>
-        </h2>
+        <div className="flex items-start gap-2">
+          <h2 className="min-w-0 flex-1 font-heading text-lg leading-snug font-semibold text-balance">
+            <Link href={`/courses/${course.id}`} className="outline-none after:absolute after:inset-0">{course.title}</Link>
+          </h2>
+          {/* The negative margins keep the larger touch area from making the card taller. */}
+          <div className="relative -my-2.5 -me-3 lg:-my-1.5 lg:-me-2"><CourseMenu course={{ id: course.id, title: course.title, loses: 'course' }} /></div>
+        </div>
         <p className="text-sm text-muted">
           <bdi>
             {progress.completed > 0
