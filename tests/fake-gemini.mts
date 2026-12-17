@@ -21,6 +21,7 @@ const reply = (prompt: string, model: string) => {
   }
   if (prompt.includes('Someone proposed these course subjects')) return { keep: [0, 1] }; // removes the third one
   if (prompt.includes('You review course plans')) {
+    if (!/<plan>[^]*שיעור/.test(prompt)) return { reason: '', allowed: true }; // questions and suggestions, not a syllabus
     if (typed('subject').includes('ביקורת') && ++failedReviews <= 1) return null; // the worker's whole first try
     return { reason: '', allowed: !typed('subject').includes('סטייה') && !/<plan>[^]*להעליב/.test(prompt) };
   }
@@ -77,7 +78,8 @@ createServer(async (request, response) => {
   const prompt: string = JSON.parse(body).contents[0].parts[0].text;
   const data = reply(prompt, request.url ?? '');
   if (data === 'never') return;
-  const verySlow = /<subject>[^<]*איטי/.test(prompt) && /You review|Plan a course/.test(prompt); // longer than one short call
+  // Longer than one short call, and than the 2 seconds between two updates of a page, so a test surely sees each of these steps.
+  const verySlow = /<subject>[^<]*(איטי|ביקורת)/.test(prompt) && /You review[^]*<plan>[^]*שיעור|Plan a course/.test(prompt);
   const slow = prompt.includes('You guard the entrance') && prompt.includes('לאט'); // long enough for two saves to overlap
   await new Promise((resolve) => setTimeout(resolve, (data && typeof data === 'object' && 'questions' in data || slow ? 1500 : 50) + (verySlow ? 3000 : 0)));
   const ok = data && data !== 'daily_limit' && data !== 'busy';

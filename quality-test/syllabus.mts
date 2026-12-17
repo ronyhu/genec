@@ -2,9 +2,9 @@
 // MODEL=gemini-3.5-flash-lite tries another model.
 // Usage: GEMINI_BUDGET=gemini-3.5-flash-lite:20 npx tsx --env-file=.env.local quality-test/syllabus.mts [python|architecture|parenting]
 import { readFile, writeFile } from 'node:fs/promises';
-import { isWritingAllowed } from '../src/ai/safety';
+import { checkSafety, checkWriting } from '../src/ai/safety';
 import { MODELS } from '../src/ai/models';
-import { changeSyllabus, outlineText, writeSyllabus } from '../src/ai/syllabus';
+import { changeSyllabus, chosenOptions, syllabusTexts, writeSyllabus } from '../src/ai/syllabus';
 import type { Draft } from '../src/core/onboarding';
 import { findChanges, type Syllabus } from '../src/core/syllabus';
 import { requireBudget } from '../src/ai/budget';
@@ -40,17 +40,31 @@ const print = (syllabus: Syllabus, ids: string[] = []) => {
 for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(cases)) {
   const { draft, change } = cases[name];
   try {
+    const about = { subject: draft.subject, goal: draft.answers.goal?.text };
+    // Like the worker: the learner's texts are checked before they're sent, and the syllabus before it's shown or sent.
+    const safety = await checkSafety({ ...about, details: change ? [change] : [], chosen: chosenOptions(draft) });
+    if (typeof safety === 'string') {
+      console.log(`\n===== ${name}: the safety check answered ${safety}`);
+      continue;
+    }
     const reuse = process.env.REUSE; // a saved syllabus, to test only the change
     let started = Date.now();
-    const syllabus: Syllabus = reuse ? JSON.parse(await readFile(reuse, 'utf8')) : await writeSyllabus(draft);
+    const syllabus: Syllabus = reuse ? JSON.parse(await readFile(reuse, 'utf8')) : await writeSyllabus(draft, [safety]);
+    const seconds = ((Date.now() - started) / 1000).toFixed(0);
+    const passed = await checkWriting(about, syllabusTexts(syllabus));
+    console.log(`\n===== ${name}: ${seconds}s, allowed: ${passed !== null}`);
+    if (!passed) continue;
     await writeFile(new URL(`./results/syllabus-${name}-${MODELS.writeSyllabus}.json`, import.meta.url), JSON.stringify(syllabus, null, 2));
-    console.log(`\n===== ${name}: ${((Date.now() - started) / 1000).toFixed(0)}s, allowed: ${await isWritingAllowed({ subject: draft.subject, goal: draft.answers.goal?.text }, outlineText(syllabus))}`);
     print(syllabus);
     if (!change) continue;
     started = Date.now();
-    const result = await changeSyllabus(draft, syllabus, change);
+    const result = await changeSyllabus(draft, syllabus, change, [safety, passed]);
+    const changeSeconds = ((Date.now() - started) / 1000).toFixed(0);
+    const allowed = (await checkWriting(about, syllabusTexts(result.syllabus, result.summary))) !== null;
     const ids = findChanges(syllabus, result.syllabus);
-    console.log(`\n--- "${change}": ${((Date.now() - started) / 1000).toFixed(0)}s, allowed: ${await isWritingAllowed({ subject: draft.subject, goal: draft.answers.goal?.text }, outlineText(result.syllabus))}\n${result.summary}`);
+    console.log(`\n--- "${change}": ${changeSeconds}s, allowed: ${allowed}`);
+    if (!allowed) continue;
+    console.log(result.summary);
     print(result.syllabus, ids);
   } catch (error) {
     console.log(`\n===== ${name}: failed`, error);

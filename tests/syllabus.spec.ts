@@ -221,14 +221,22 @@ test('a syllabus is written once, even when only its review failed', async ({ pa
   await expect(title(page)).toHaveText('בונים את תוכנית הלימודים שלכם');
   // The whole way, with a failed try and a new one, seen from home: the progress never goes back or disappears.
   await page.goto('/');
-  const steps: number[] = [];
-  let text = '';
-  while (!text.includes(READY)) {
-    text = (await card(page, 'ביקורת סרטים').textContent()) ?? '';
-    if (!text.includes(READY)) steps.push(Number(text.match(/שלב (\d)/)?.[1] ?? 0)); // 0 is only before it starts
-    await page.waitForTimeout(100);
-  }
-  expect(Math.max(...steps)).toBeGreaterThan(0); // a short step can pass between two updates of the page
+  await expect(card(page, 'ביקורת סרטים')).toBeVisible();
+  await page.evaluate((ready) => {
+    const steps: number[] = []; // every step the card showed. 0 is before it starts, and 4 is ready
+    const read = () => {
+      const text = [...document.querySelectorAll('article')].find((article) => article.textContent?.includes('ביקורת סרטים'))?.textContent ?? '';
+      steps.push(text.includes(ready) ? 4 : Number(text.match(/שלב (\d)/)?.[1] ?? 0));
+    };
+    read();
+    new MutationObserver(read).observe(document.body, { childList: true, subtree: true, characterData: true });
+    Object.assign(window, { steps });
+  }, READY);
+  await expect(card(page, 'ביקורת סרטים')).toContainText('שלב 3 מתוך 3', { timeout: 20_000 });
+  await expect(card(page, 'ביקורת סרטים')).toContainText(SLOW, { timeout: 20_000 }); // the review failed, and a new try goes on
+  await expect(card(page, 'ביקורת סרטים')).toContainText(READY, { timeout: 20_000 });
+  const steps = await page.evaluate(() => (window as unknown as { steps: number[] }).steps);
+  expect(steps).toContain(3);
   expect(steps).toEqual(steps.toSorted());
   await card(page, 'ביקורת סרטים').click();
   await expect(title(page)).toHaveText('קורס ביקורת סרטים');
@@ -464,6 +472,18 @@ test('a change to a syllabus shows its progress, and a failed one says that the 
   await updateJob(id, { kind: 'syllabus', status: 'running', problem: null });
   await page.reload();
   await expect(card(page, 'דפוס')).toContainText('בונים את תוכנית הלימודים: שלב 2 מתוך 3');
+});
+
+test('a syllabus that was not checked yet is never sent to the browser', async ({ page }) => {
+  const syllabus = { title: 'טיוטה נסתרת', modules: [], project: { title: 'טיוטה נסתרת', brief: '' } };
+  const id = await addBuilding('קדרות', { stage: 'reviewing', result: { syllabus, summary: 'טיוטה נסתרת', version: 0 } });
+  for (const job of [{}, { status: 'failed', problem: 'unavailable' }] as const) {
+    await updateJob(id, job);
+    for (const path of ['/', `/new/${id}`, `/new/${id}/syllabus`]) {
+      const response = await page.goto(path);
+      expect(await response!.text()).not.toContain('טיוטה נסתרת'); // also not in the data behind the page
+    }
+  }
 });
 
 for (const locale of ['he', 'en'] as const) {
