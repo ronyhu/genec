@@ -6,9 +6,9 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { checkSubject, checkText, type SubjectCheck, type TextProblem } from '@/ai/onboarding';
 import { checkSafety, type SafetyResult } from '@/ai/safety';
-import { MAX_SUBJECT, isCore, isTailored, nextQuestion, questionRules, readAnswer, type QuestionKey } from '@/core/onboarding';
-import { cleanText } from '@/core/text';
-import { createDraft, deleteDraft, getDraft, saveAnswer, saveTailored } from '@/db/drafts';
+import { MAX_SUBJECT, isCore, isTailored, nextQuestion, questionRules, readAnswer, type Answer, type Draft, type QuestionKey } from '@/core/onboarding';
+import { cleanText, isolate } from '@/core/text';
+import { createDraft, deleteDraft, getLatestDraft, saveAnswer, saveTailored } from '@/db/drafts';
 import { prepareQuestions } from './prepare-questions';
 
 // Each action returns a problem to show, or moves on to the next page.
@@ -24,62 +24,82 @@ export const startCourse = async (input: string, suggested = false): Promise<Sub
   const [safety, result] = await Promise.all([checkSafety({ subject }), checkSubject(subject)]);
   if (safety !== 'allowed') return { problem: safety, suggestions: [] };
   if (result && !(suggested === true && result.problem === 'too_broad')) return result;
-  redirect(`/new/${await createDraft(subject)}/goal`);
+  const id = await createDraft(subject);
+  refresh(); // so Back shows the new course on the home page
+  redirect(`/new/${id}/goal`);
 };
 
 export const answerQuestion = async (courseId: string, key: string, input: unknown): Promise<Problem> => {
-  const draft = await getDraft(courseId);
-  if (!draft || !(isCore(key) || isTailored(key))) return 'invalid';
-  const rules = questionRules(key, draft);
-  const answer = rules && readAnswer(rules, input);
-  if (!answer) return 'invalid';
-
-  if (rules.text === 'free' && answer.text && answer.text !== draft.answers[key]?.text) {
-    const t = await getTranslations('onboarding.questions');
-    const question = isCore(key) ? t(`${key}.title`) : draft.tailored[key]!.question;
-    const others = (Object.keys(draft.answers) as QuestionKey[]).filter((name) => name !== key && name !== 'goal' && questionRules(name, draft)?.text === 'free');
-    const [safety, problem] = await Promise.all([
-      checkSafety({
-        subject: draft.subject,
-        goal: key === 'goal' ? answer.text : draft.answers.goal?.text,
-        details: [...others.map((name) => draft.answers[name]!.text), key === 'goal' ? '' : answer.text].filter(Boolean),
-      }),
-      checkText({ subject: draft.subject, question, text: answer.text, isGoal: key === 'goal' }),
-    ]);
-    if (safety !== 'allowed') return safety;
+  if (!(isCore(key) || isTailored(key))) return 'invalid';
+  let asked: string | undefined;
+  // If another tab saves something while we check, we check again with the new answers.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const draft = await getLatestDraft(courseId);
+    if (!draft) return 'invalid';
+    const question = isTailored(key) ? JSON.stringify(draft.tailored[key]) : key;
+    if (asked !== undefined && asked !== question) {
+      refresh(); // a new goal replaced this question, so the answer belongs to one that's gone
+      return 'invalid';
+    }
+    asked = question;
+    const rules = questionRules(key, draft);
+    const answer = rules && readAnswer(rules, input);
+    if (!answer) return 'invalid';
+    const problem = await checkAnswer(draft, key, answer);
     if (problem) return problem;
-  }
-  await saveAnswer(draft, key, answer);
 
-  const changed = { ...draft, answers: { ...draft.answers, [key]: answer } };
-  const locale = await getLocale();
-  // after() runs once the reply was sent, so the learner moves on while Gemini writes.
-  if (key === 'goal' && !draft.answers.knowledge && (!draft.tailored.knowledge || answer.text !== draft.answers.goal?.text)) {
-    after(() => prepareQuestions({ id: draft.id, subject: draft.subject, goal: answer.text, locale }));
+    const saved = await saveAnswer(draft, key, answer);
+    if (!saved) continue;
+    const locale = await getLocale();
+    // after() runs once the reply was sent, so the learner moves on while Gemini writes.
+    if (key === 'goal' && !saved.tailored.knowledge) after(() => prepareQuestions({ id: saved.id, subject: saved.subject, goal: answer.text, locale }));
+    const next = nextQuestion(saved);
+    refresh(); // the list of steps at the side changed too
+    redirect(`/new/${saved.id}${next ? `/${next}` : ''}`);
   }
-  const next = nextQuestion(changed);
-  refresh(); // the list of steps at the side changed too
-  redirect(`/new/${draft.id}${next ? `/${next}` : ''}`);
+  return 'unavailable';
 };
 
-// The waiting page calls this. It joins work that is already running, or starts it again.
-export const waitForQuestions = async (courseId: string) => {
-  const draft = await getDraft(courseId);
-  if (!draft?.answers.goal) return false;
+// Judges all typed texts together, as they would be after saving. That includes removing a text:
+// it may have been the reason the others were fine.
+const checkAnswer = async (draft: Draft, key: QuestionKey, answer: Answer): Promise<Problem | null> => {
+  if (questionRules(key, draft)?.text !== 'free' || answer.text === (draft.answers[key]?.text ?? '')) return null;
+  const answers = { ...draft.answers, [key]: answer };
+  const goal = answers.goal?.text;
+  const details = (Object.keys(answers) as QuestionKey[])
+    .filter((name) => name !== 'goal' && questionRules(name, draft)?.text !== 'date')
+    .map((name) => answers[name]!.text)
+    .filter(Boolean);
+  const t = await getTranslations('onboarding.questions');
+  const question = isCore(key) ? t(`${key}.title`) : draft.tailored[key]!.question;
+  const [safety, problem] = await Promise.all([
+    goal || details.length ? checkSafety({ subject: draft.subject, goal, details }) : 'allowed' as const, // the subject alone was checked before
+    answer.text ? checkText({ subject: draft.subject, question, text: answer.text, isGoal: key === 'goal' }) : null,
+  ]);
+  return safety === 'allowed' ? problem : safety;
+};
+
+// The waiting page calls this again and again. Each call is short, because other actions, such as deleting, wait for it.
+// `restart` tries again if the last attempt failed.
+export const waitForQuestions = async (courseId: string, restart: boolean): Promise<'ready' | 'working' | 'failed'> => {
+  const draft = await getLatestDraft(courseId);
+  if (!draft?.answers.goal) return 'failed';
   if (!draft.tailored.knowledge) {
-    const ready = await prepareQuestions({ id: draft.id, subject: draft.subject, goal: draft.answers.goal.text, locale: await getLocale() });
-    if (!ready) return false;
+    const work = prepareQuestions({ id: draft.id, subject: draft.subject, goal: draft.answers.goal.text, locale: await getLocale() }, restart === true);
+    const result = await Promise.race([work, new Promise<'working'>((resolve) => setTimeout(resolve, 2000, 'working'))]);
+    if (result === 'working') return 'working';
+    if (!result) return 'failed';
   }
   refresh();
-  return true;
+  return 'ready';
 };
 
 // When Gemini isn't available: the same questions, answered in free text.
 export const askGeneralQuestions = async (courseId: string) => {
-  const draft = await getDraft(courseId);
+  const draft = await getLatestDraft(courseId);
   if (!draft?.answers.goal) return;
   const t = await getTranslations('onboarding.general');
-  const { subject } = draft;
+  const subject = isolate(draft.subject);
   await saveTailored(draft.id, draft.answers.goal.text, {
     knowledge: { question: t('knowledge', { subject }), hint: t('knowledgeHint'), options: [] },
     focus: { question: t('focus', { subject }), hint: t('focusHint'), options: [] },
@@ -89,5 +109,6 @@ export const askGeneralQuestions = async (courseId: string) => {
 
 export const discardDraft = async (courseId: string) => {
   await deleteDraft(courseId);
+  refresh(); // so Back doesn't show the deleted course
   redirect('/');
 };

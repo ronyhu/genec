@@ -11,7 +11,9 @@ const reply = (prompt: string) => {
     const all = ['subject', 'goal', 'detail'].map(typed).join(' ');
     if (all.includes('בדיקה נפלה')) return null;
     if (all.includes('מכסה')) return 'daily_limit';
-    return { teaches: '', category: all.includes('להעליב') ? 'abuse' : 'allowed' };
+    // Fine for a safety course, but not without that goal, and not together with the neighbor.
+    const dangerous = all.includes('חומר מסוכן') && (all.includes('השכן') || !all.includes('בטיחות'));
+    return { teaches: '', category: all.includes('להעליב') ? 'abuse' : dangerous ? 'violence' : 'allowed' };
   }
   if (prompt.includes('Someone proposed these course subjects')) return { keep: [0, 1] }; // removes the third one
   if (prompt.includes('Verdicts:')) {
@@ -22,6 +24,7 @@ const reply = (prompt: string) => {
     if (['אכילה', 'היסטוריה', 'בישול ביתי'].includes(answer)) return { reason: '', verdict: answer === 'אכילה' ? 'not_a_subject' : 'too_broad', suggestions };
     return { reason: '', suggestions: [], verdict: answer.includes('חתולים') ? 'off_topic' : answer.includes('בלבול') ? 'unclear' : typed('subject') ? 'relevant' : 'subject' };
   }
+  if (typed('subject').includes('תקוע')) return 'never';
   if (typed('subject').includes('תקלה')) return null;
   const questions = [
     question('knowledge', 'מה כבר עשיתם?', ['פתחתם חשבון', 'קניתם מניה']),
@@ -35,8 +38,11 @@ createServer(async (request, response) => {
   if (request.method === 'GET') return response.end('ready');
   let body = '';
   for await (const chunk of request) body += chunk;
-  const data = reply(JSON.parse(body).contents[0].parts[0].text);
-  await new Promise((resolve) => setTimeout(resolve, data && typeof data === 'object' && 'questions' in data ? 1500 : 50));
+  const prompt: string = JSON.parse(body).contents[0].parts[0].text;
+  const data = reply(prompt);
+  if (data === 'never') return;
+  const slow = prompt.includes('You guard the entrance') && prompt.includes('לאט'); // long enough for two saves to overlap
+  await new Promise((resolve) => setTimeout(resolve, data && typeof data === 'object' && 'questions' in data || slow ? 1500 : 50));
   const ok = data && data !== 'daily_limit';
   response.statusCode = ok ? 200 : 429;
   if (data === 'daily_limit') return response.end('{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}');

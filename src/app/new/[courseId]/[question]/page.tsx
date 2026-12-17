@@ -6,13 +6,18 @@ import { PreparingQuestions } from '@/components/onboarding/preparing-questions'
 import { QuestionForm } from '@/components/onboarding/question-form';
 import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
-import { nextQuestion, questionKeys } from '@/core/onboarding';
+import { isCore, isTailored, nextQuestion, questionKeys } from '@/core/onboarding';
 import { getDraft } from '@/db/drafts';
 import { answerQuestion, askGeneralQuestions, waitForQuestions } from '../../actions';
 
 type Props = PageProps<'/new/[courseId]/[question]'>;
 
-export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getTranslations('onboarding'))('newCourse') });
+// Each question has its own title, because screen readers announce a new page by its title.
+export const generateMetadata = async ({ params }: Props): Promise<Metadata> => {
+  const t = await getTranslations('onboarding');
+  const { question } = await params;
+  return { title: isCore(question) || isTailored(question) ? `${t(`names.${question}`)} · ${t('newCourse')}` : t('newCourse') };
+};
 
 const QuestionPage = async ({ params }: Props) => {
   const { courseId, question } = await params;
@@ -41,7 +46,7 @@ const QuestionPage = async ({ params }: Props) => {
   return (
     <Panel>
       <PageHeader compact label={label} title={view.title} description={view.hint} />
-      <QuestionForm key={key} question={view} answer={draft.answers[key]} subject={draft.subject} back={back} save={answerQuestion.bind(null, draft.id, key)} />
+      <QuestionForm key={isTailored(key) ? `${key} ${JSON.stringify(draft.tailored[key])}` : key} question={view} answer={draft.answers[key]} subject={draft.subject} back={back} save={answerQuestion.bind(null, draft.id, key)} />
     </Panel>
   );
 };

@@ -15,4 +15,7 @@ export const sameText = (a: string, b: string) => simplify(a) === simplify(b);
 
 // Invisible characters and look-alike forms can disguise a word. What we check must be exactly what we save and send to AI.
 export const cleanText = (text: string) =>
-  text.normalize('NFKC').replace(/\p{Cc}/gu, ' ').replace(/[\p{Cf}\p{Co}\p{Cn}]/gu, '').replace(/ {2,}/g, ' ').trim();
+  text.normalize('NFKC').replace(/\p{Cc}/gu, ' ').replace(/[\p{Cf}\p{Co}\p{Cn}\p{Default_Ignorable_Code_Point}]/gu, '').replace(/ {2,}/g, ' ').trim();
+
+// Keeps the direction of a name inside a sentence of the other direction. Without it, "C++" in Hebrew looks like "++C".
+export const isolate = (text: string) => `\u2068${text}\u2069`;

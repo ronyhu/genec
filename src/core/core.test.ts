@@ -100,6 +100,7 @@ test('finds words that mix Hebrew with another alphabet', () => {
 test('removes characters that can disguise a word', () => {
   expect(cleanText('  הע\u200bל\u202Eיב  ')).toBe('העליב');
   expect(cleanText('ｉｎｓｕｌｔ\nme')).toBe('insult me');
+  expect(cleanText('\u3164\u034F\uFE0F')).toBe(''); // these look empty, but aren't counted as spaces
 });
 
 test('compares texts without capital letters, punctuation and spaces', () => {
@@ -129,6 +130,12 @@ describe('onboarding', () => {
     expect(read('knowledge', ['a', 'b'])).not.toBeNull();
     expect(read('knowledge', ['a', 'none'])).toBeNull();
     expect(read('knowledge', [], 'x'.repeat(301))).toBeNull();
+    expect(read('knowledge', [], '\uFDFA'.repeat(300))).toBeNull(); // one character that becomes 18
+    const withCountry = { ...draft, tailored: { country: tailored(['Israel']) } };
+    const country = (selected: string[], text: string) => readAnswer(questionRules('country', withCountry)!, { selected, text });
+    expect(country(['Israel'], '')).not.toBeNull();
+    expect(country([], 'Germany')).not.toBeNull();
+    expect(country(['Israel'], 'Germany')).toBeNull();
     expect(read('focus', [], 'anything')).not.toBeNull(); // general question, free text only
   });
 

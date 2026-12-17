@@ -10,6 +10,7 @@ export type QuestionView = {
   options: Option[];
   otherLanguages?: Option[];
   alone?: string;
+  either: boolean;
   textKind?: 'free' | 'date';
   textLabel: string;
   optional: boolean;
@@ -24,7 +25,7 @@ export const languageName = (code: string, locale: string) => new Intl.DisplayNa
 export const describeQuestion = (t: Translate, locale: string, draft: Draft, key: QuestionKey): QuestionView | null => {
   const rules = questionRules(key, draft);
   if (!rules) return null;
-  const base = { pick: rules.pick, alone: rules.alone, textKind: rules.text, optional: rules.optional ?? false, examples: [] };
+  const base = { pick: rules.pick, alone: rules.alone, either: rules.either ?? false, textKind: rules.text, optional: rules.optional ?? false, examples: [] };
   if (!isCore(key)) {
     const { question, hint, options } = draft.tailored[key]!;
     const added = { [NONE]: { label: t('none'), description: t('noneHint') }, [EVERYTHING]: { label: t('everything'), description: t('everythingHint') } };
@@ -34,7 +35,7 @@ export const describeQuestion = (t: Translate, locale: string, draft: Draft, key
       title: question,
       hint,
       options: options.length ? [...options.map((option) => ({ value: option.label, ...option })), ...extra] : [],
-      textLabel: options.length ? t('other') : t('ownWords'),
+      textLabel: !options.length ? t('ownWords') : rules.either ? t('otherCountry') : t('other'),
     };
   }
   const view = { ...base, title: t(`questions.${key}.title`), hint: t(`questions.${key}.hint`), options: [] as Option[], textLabel: '' };
