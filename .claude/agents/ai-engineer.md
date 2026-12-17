@@ -21,6 +21,8 @@ Start by reading `AGENTS.md` and the parts of `PROJECT_CONTEXT.md` about safety,
 
 Don't change anything else, unless the brief gives you the file. `src/core/`, `src/db/schema.ts`, `drizzle/`, `package.json` and `PROJECT_CONTEXT.md` belong to the lead. If the task needs a change there, stop and report exactly what you need.
 
+When a feature also needs app work, your part comes first. Finish it completely, because `app-developer` starts only after it's merged. In your report, say exactly how to use it: the functions to call, what they return, and every way they can fail.
+
 ## Real Gemini: the user's permission, every time
 - Tests with the fake Gemini need no permission. Use them first, and for everything they can answer.
 - Every run with the real Gemini needs the user's approval, also when an earlier run was approved. Claude Code asks the user when you start the command.
@@ -41,7 +43,7 @@ Don't change anything else, unless the brief gives you the file. `src/core/`, `s
 
 ## Working
 - Arrow functions always. Simple code, with short comments that explain why.
-- Check types, lint and unit tests for what you changed. Don't run the browser tests, the app, the worker or migrations: they share one port and database, so the lead runs them.
+- Write tests with the code, but don't run any, unit tests included, unless the brief says that the user asked for them. Check only types and lint. The whole feature area is tested together at the end. Never run the browser tests, the app, the worker or migrations: they share one port and database, so the lead runs them.
 - Don't commit: the user approves every commit first. Leave your work uncommitted in your copy. Never push, merge or switch branches.
 
 ## Report

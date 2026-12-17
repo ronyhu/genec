@@ -2,9 +2,9 @@
 
 AI-powered personalized learning platform. This file records what has been discussed and decided, so work can resume in any session without repeating it.
 
-- **Last updated:** 2026-12-16
+- **Last updated:** 2026-12-17
 - **Current phase:** Implementation, step by step
-- **Code status:** the home, course and lesson screens and settings are built, in Hebrew/English and light/dark, with sample courses in PostgreSQL. No AI in the app yet. `quality-test/` holds the standalone AI tests
+- **Code status:** Home, the course and lesson screens, settings, onboarding, the syllabus and deleting courses are built, in Hebrew/English and light/dark, with PostgreSQL. Gemini checks answers and writes questions and syllabuses; lessons still come from sample courses. `quality-test/` holds tests with the real Gemini
 - **Run it:** `nvm use`, open Docker Desktop, then `npm run dev` (also starts the database and applies migrations), then open http://localhost:3000. Checks: `npm run check`
 - **Product name:** Genec, short for "Generate Course" (decided 2026-12-16)
 - **Logo (decided 2026-12-16):** direction D, a rounded lowercase wordmark with a coral "n" as a bridge. Files: `src/components/logo.tsx` and `src/app/icon.svg`. All directions: https://claude.ai/artifact/4EHVhjcGnJnPxVgxc9ELjH
@@ -93,9 +93,21 @@ All screens are mocked up in this design ("All screens" page on the canvas). The
 ### Git workflow (decided 2026-12-16)
 
 - `main` always stays in a working state. After the first commit, nothing is committed directly to it.
-- Each piece of work gets its own branch from `main`, such as `lesson-screen`, after the user approves the plan.
-- Small commits with clear messages. `npm run check` (types, lint, unit tests, browser tests) passes before each commit.
-- **Claude asks before every commit and push (changed by the user 2026-12-17).** This includes the agents, with one exception: `app-developer` may commit and push the branch of its own mission, after `code-reviewer` checked it and the tests passed. One mission is one branch. The user tries it, merges it and says when to start the next one. Claude also says when it creates a branch, and why. The user reviews each pull request and merges it.
+- **One branch for each feature area (user's rule, 2026-12-17),** such as `lessons`, after the user approves its list of subtasks. Small changes join the branch they belong to. Only an urgent, separate fix gets a branch of its own.
+- Small commits with clear messages. Types and lint pass before each commit. Tests follow the workflow below.
+
+### Feature workflow (user's rule, 2026-12-17)
+
+1. The lead and the user agree on a feature area and break it into subtasks.
+2. The agents build all the subtasks in one branch. **No browser tests, unit tests or code review after each subtask.** Only the type check and lint run, which take seconds. Tests are written with the feature, but not run yet.
+3. When the whole area is done, the lead says so and waits.
+4. **Tests run only when the user explicitly asks.** Then everything for the area is tested together: unit tests, browser tests, `code-reviewer` and a look at the screens.
+5. The agents fix what was found. Only what failed or changed runs again.
+6. It's committed and pushed, and the user tries it and merges.
+
+Untested work is always reported as untested. If something looks risky before the end, such as safety or saved data, the lead says so and the user decides.
+
+- **Claude asks before every commit and push (changed by the user 2026-12-17).** This includes the agents, with one exception: `app-developer` may commit and push the branch of its own mission, after `code-reviewer` checked it and the tests passed. One mission is one feature area and one branch. The user tries it, merges it and says when to start the next one. Claude also says when it creates a branch, and why. The user reviews each pull request and merges it.
 - No `develop` or release branches. Automatic tests on GitHub can come later.
 
 ### Agents (approved 2026-12-17)
@@ -109,11 +121,15 @@ Three reusable agents in `.claude/agents/`. The main Claude session is the lead.
 | `code-reviewer` | Nothing. Read-only tools |
 | Lead | Plans, `src/core`, tables and migrations, packages, this file, merging the work, running browser tests |
 
-- **Everything that involves Gemini belongs to `ai-engineer`, including safety checks in other features (confirmed by the user 2026-12-17).** `app-developer` does the database, the screens and everything else. A feature that needs both is split between them.
-- **Flow:** the user approves a plan, the lead commits the shared types and tables, the builders work in parallel in their own git worktrees, the lead connects and tests, the reviewer checks risky code, the user tries it and merges.
+- **Everything that involves Gemini belongs to `ai-engineer`, including safety checks in other features (confirmed by the user 2026-12-17).** `app-developer` does the database, the screens and everything else. A feature that needs both is split into two tasks, done one after the other (see below).
+- **Two lanes (user's rule, 2026-12-17):** one for `app-developer` and one for `ai-engineer`. Each has its own git worktree and one open branch from `main`. AI branches start with `ai-`, such as `ai-lessons`.
+- **Parallel only for independent work.** A feature that needs both agents is split into two tasks, done in order:
+  1. `ai-engineer` completes the AI part in its own branch, and the user merges it. Nothing in the app uses it yet.
+  2. Only then does `app-developer` start the integration, in a new branch from the updated `main`, using the finished AI code. Meanwhile it can work only on things that don't depend on that AI part.
+- The lead plans the split, and prepares shared types and tables before the first task.
 - One owner for each file. An agent that needs another's file reports to the lead. Work that can't be split goes to one agent.
 - **Real Gemini (firm rule from the user):** every test with the real Gemini needs the user's permission first, with the number of daily requests it will use. Tests with the fake one don't. `.claude/hooks/real-gemini.mjs` makes Claude Code ask for `ai-engineer`, and `GEMINI_BUDGET` stops a script at the approved number. The lead follows the same rule.
-- **Speed:** test only what changed while working, and everything once before a push. Small fixes don't need an agent.
+- **Speed:** tests run once for each feature area, when the user asks (see the feature workflow). Small fixes don't need an agent.
 - Apply a migration to the local database before the code that needs it goes live in the running app.
 
 ### Next steps
@@ -252,7 +268,10 @@ Self-rated levels are unreliable, so onboarding also asks about concrete experie
 - If the check can't run, the other request isn't sent and nothing is saved.
 - The safety check itself is the only request sent without an earlier check, because it is the check.
 - Text that AI wrote counts too, both before it's shown and before it's sent in another request.
-- **Not fully met yet (found in the code on 2026-12-17):** the checks for clarity and focus are sent together with the safety check (new subject, answers, added lessons, requested changes), and so are the two checks on approval. The tailored questions are written from saved answers without a new check, and shown without one. Suggested subjects are sent to a second check without a safety check.
+- **The one exception for saving (decided by the user 2026-12-17):** a syllabus that Gemini just wrote is kept, hidden, until its check passes, so a check that can't run doesn't cost another of the 20 daily Hydrogen requests. It's never shown or used before that, and it's deleted if refused.
+- **Enforced in code (2026-12-17):** `src/ai/prompt.ts` marks everything in a prompt that the app didn't write itself. `askGemini` sends it only with a proof from a passed check that covered exactly those texts. Only `src/ai/safety.ts` may create proofs, and a unit test guards that. The code can't guarantee that a check judged correctly, or that callers check AI text before showing it, so tests and reviews cover that.
+- Options that a learner picks are judged separately from typed text, because a short option such as "Fraud" in criminology means studying it. Typed texts and options are still judged together.
+- Still to test with the real Gemini, with the user's permission: the rule for picked options, and whether good questions and suggestions are refused by the check of AI text.
 
 **What Genec may teach (firm product and safety requirement from the user, 2026-12-16):** only constructive subjects that build knowledge or skills and help people grow. Never insults, bullying, harm, crime, deception, sexual content, self-harm or worthless subjects. Serious study of difficult subjects is allowed when the purpose is to understand, prevent, protect or heal.
 
