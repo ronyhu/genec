@@ -1,7 +1,7 @@
 // The worker's side of the database. It works for every user, so it must never import current-user.
 import { and, asc, eq, lt, or, sql } from 'drizzle-orm';
 import type { Draft } from '@/core/onboarding';
-import { syllabusSchema, type JobProblem, type JobStage, type Syllabus } from '@/core/syllabus';
+import { nextReset, syllabusSchema, type JobProblem, type JobStage, type Syllabus } from '@/core/syllabus';
 import { getDatabase } from './client';
 import { courseAnswers, courses, generationJobs, syllabuses } from './schema';
 import { toDraft } from './to-draft';
@@ -22,9 +22,26 @@ export const nextTry = ({ tries, updatedAt }: Pick<Job, 'tries' | 'updatedAt'>) 
 // The same times, for the database.
 const hasWaited = lt(generationJobs.updatedAt, sql`now() - ${RETRY_SECONDS} * (${sql.raw(`array[${WAITS}]`)})[least(${generationJobs.tries}, ${sql.raw(`${WAITS.length}`)})] * interval '1 second'`);
 
+// What a learner should know about work that goes on. `late`: it waits for its first turn. `slow`: a try failed, and more follow.
+// `paused`: nobody has worked on it for longer than any stage can take, so the worker is probably stopped. It goes on when the worker is back.
+export type Pace = 'normal' | 'late' | 'slow' | 'paused';
+const LATE = 15_000; // the worker normally takes a job within a second of its time, unless it's busy with another one
+export const ABANDONED = 10 * 60_000;
+export const getPace = ({ status, tries, updatedAt }: Pick<Job, 'status' | 'tries' | 'updatedAt'>, now = new Date()): Pace => {
+  const waits = status === 'queued';
+  const idle = now.getTime() - (waits && tries > 0 ? nextTry({ tries, updatedAt }) : updatedAt).getTime();
+  if (idle > ABANDONED) return 'paused';
+  if (tries > (waits ? 0 : 1)) return 'slow';
+  return waits && idle > LATE ? 'late' : 'normal';
+};
+
+// At the daily limit, trying again has to wait for the reset.
+export const isLimited = ({ problem, updatedAt }: Pick<Job, 'problem' | 'updatedAt'>, now = new Date()) => problem === 'daily_limit' && now < nextReset(updatedAt);
+// Only when writing failed: the simpler model also does the safety checks, so it can't help if those failed.
+export const canUseQuick = ({ stage, quick, problem }: Pick<Job, 'stage' | 'quick' | 'problem'>) => stage === 'writing' && !quick && problem !== 'not_allowed';
+
 // Only writing with the better model uses the small limit. The other steps and the simpler model can be more patient.
 const isLastTry = sql`${generationJobs.tries} >= case when ${generationJobs.stage} = 'writing' and not ${generationJobs.quick} then ${sql.raw(`${MAX_TRIES_HYDROGEN}`)} else ${sql.raw(`${MAX_TRIES}`)} end`;
-// The stage stays: while waiting it shows where the work stopped, and after failing whether the simpler model can help.
 const waitOrFail = {
   status: sql`case when ${isLastTry} then 'failed' else 'queued' end`,
   problem: sql`case when ${isLastTry} then 'unavailable' end`,
@@ -61,18 +78,23 @@ export const setStage = async (job: Job, stage: JobStage) => {
 };
 
 // For problems that usually pass, such as a busy Gemini. After the last try, the job fails.
-export const tryLater = (job: Job) =>
-  getDatabase().update(generationJobs).set({ ...waitOrFail, updatedAt: new Date() }).where(isMine(job));
+// `stage` is where this try really failed. The saved one can be further, because the progress never goes back while work goes on.
+export const tryLater = (job: Job, stage: JobStage) =>
+  job.tries >= (stage === 'writing' && !job.quick ? MAX_TRIES_HYDROGEN : MAX_TRIES)
+    ? failJob(job, 'unavailable', stage)
+    : getDatabase().update(generationJobs).set({ status: 'queued', updatedAt: new Date() }).where(isMine(job));
 
 export const keepResult = (job: Job, result: NonNullable<Job['result']>) =>
   getDatabase().update(generationJobs).set({ result, stage: 'reviewing', updatedAt: new Date() }).where(isMine(job)).returning({ id: generationJobs.id });
 
-export const failJob = (job: Job, problem: JobProblem) =>
-  getDatabase().update(generationJobs).set({ status: 'failed', problem, ...(problem === 'not_allowed' ? { result: null } : {}), updatedAt: new Date() }).where(isMine(job));
+// The stage tells whether the simpler model can help.
+export const failJob = (job: Job, problem: JobProblem, stage: JobStage) =>
+  getDatabase().update(generationJobs).set({ status: 'failed', problem, stage, ...(problem === 'not_allowed' ? { result: null } : {}), updatedAt: new Date() }).where(isMine(job));
 
 // When the worker is stopped in the middle, the job goes back to the queue and doesn't count as a try.
+// It keeps its stage, so the progress doesn't go back.
 export const releaseJob = (job: Job) =>
-  getDatabase().update(generationJobs).set({ status: 'queued', stage: null, tries: job.tries - 1, updatedAt: new Date() }).where(isMine(job));
+  getDatabase().update(generationJobs).set({ status: 'queued', tries: job.tries - 1, updatedAt: new Date() }).where(isMine(job));
 
 export const loadJobCourse = async (courseId: string): Promise<{ draft: Draft; syllabus: Syllabus | null; version: number } | null> => {
   const db = getDatabase();

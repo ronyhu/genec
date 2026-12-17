@@ -5,17 +5,25 @@ import type { SyllabusStatus } from '@/db/syllabuses';
 import { ChevronIcon } from '../icons';
 import { ProgressBar } from '../progress-bar';
 import { STAGES } from '../syllabus/building-steps';
+import { getResetTime } from '../syllabus/reset-time';
 import { CourseMenu } from './course-menu';
 
 // A course that is still being set up. Dashed, like everything that isn't written yet.
 export const DraftCard = async ({ draft, syllabus }: { draft: Draft; syllabus?: SyllabusStatus }) => {
   const t = await getTranslations('home.draft');
   const tStage = await getTranslations('syllabus.building');
-  const { stage = null, slow = false } = syllabus?.state === 'building' ? syllabus : {};
-  const describe = (state: SyllabusStatus['state']) => {
-    if (state !== 'building') return t(`syllabus.${state}`);
-    if (slow) return t('syllabus.slow');
-    return stage ? tStage(stage) : t('syllabus.waiting');
+  const building = syllabus?.state === 'building' ? syllabus : null;
+  const stage = building?.stage;
+  const isStopped = syllabus?.state === 'failed' || syllabus?.state === 'unchanged';
+  const describe = async (status: SyllabusStatus) => {
+    if (status.state === 'building') {
+      if (status.pace === 'paused') return t('syllabus.paused');
+      if (status.pace === 'slow') return tStage('slow');
+      return status.stage ? tStage(status.stage) : t('syllabus.waiting');
+    }
+    if (status.state !== 'failed') return t(`syllabus.${status.state}`);
+    if (status.problem !== 'daily_limit') return t(`syllabus.${status.problem}`);
+    return status.limited ? t(status.canUseQuick ? 'syllabus.limitedQuick' : 'syllabus.limited', { time: await getResetTime() }) : t('syllabus.limitOver');
   };
   const answered = countAnswered(draft);
   const total = questionKeys(draft).length;
@@ -36,15 +44,15 @@ export const DraftCard = async ({ draft, syllabus }: { draft: Draft; syllabus?: 
         </svg>
         {stage && (
           <div className="flex flex-col gap-1.5 self-end">
-            <p className="text-sm text-muted">{t('syllabus.step', { step: STAGES.indexOf(stage) + 1, total: STAGES.length })}</p>
-            <ProgressBar completed={STAGES.indexOf(stage)} total={STAGES.length} working />
+            <p className="text-sm text-muted">{t(building?.change ? 'syllabus.changeStep' : 'syllabus.step', { step: STAGES.indexOf(stage) + 1, total: STAGES.length })}</p>
+            <ProgressBar completed={STAGES.indexOf(stage)} total={STAGES.length} working={building?.pace !== 'paused'} />
           </div>
         )}
       </div>
       <div className="flex items-end gap-3 pt-3">
         {/* Screen readers announce this only when the text changes: the next step, ready or failed. Several courses can be built at once, so it names the course. */}
-        <p role={syllabus && 'status'} className="flex-1 text-[15px] leading-snug">{syllabus && <span className="sr-only"><bdi>{draft.subject}</bdi>: </span>}<bdi>{syllabus ? describe(syllabus.state) : t(answered === total ? 'done' : 'progress', { answered, total })}</bdi></p>
-        <span aria-hidden="true" className="flex shrink-0 items-center gap-1 text-[15px] font-semibold text-accent-ink">{t('continue')}<ChevronIcon className="rtl:rotate-180" /></span>
+        <p role={syllabus && 'status'} className={`flex-1 text-[15px] leading-snug ${isStopped ? 'font-semibold text-accent-ink' : ''}`}>{syllabus && <span className="sr-only"><bdi>{draft.subject}</bdi>: </span>}<bdi>{syllabus ? await describe(syllabus) : t(answered === total ? 'done' : 'progress', { answered, total })}</bdi></p>
+        <span aria-hidden="true" className="flex shrink-0 items-center gap-1 text-[15px] font-semibold text-accent-ink">{t(building ? 'details' : 'continue')}<ChevronIcon className="rtl:rotate-180" /></span>
       </div>
     </article>
   );

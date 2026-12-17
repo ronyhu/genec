@@ -4,7 +4,7 @@ import { cache } from 'react';
 import { typedTexts, type Draft } from '@/core/onboarding';
 import { applyEdit, chosenModules, syllabusSchema, typedTitles, type JobProblem, type JobStage, type Syllabus, type SyllabusEdit } from '@/core/syllabus';
 import { getDatabase, type Database } from './client';
-import { HISTORY } from './jobs';
+import { HISTORY, canUseQuick, getPace, isLimited, type Pace } from './jobs';
 import { courseAnswers, courses, generationJobs, lessons, modules, projects, syllabuses } from './schema';
 import { toDraft } from './to-draft';
 
@@ -33,9 +33,12 @@ export const getLatestSyllabus = async (draft: Draft): Promise<SyllabusState> =>
 };
 export const getSyllabus = cache(getLatestSyllabus);
 
-// Without a stage, the work waits to start. `slow` means that a try failed and it's taking longer: the work goes on,
-// also between two tries, so the progress stays as it is.
-export type SyllabusStatus = { state: 'building'; stage: JobStage | null; slow: boolean } | { state: 'failed' | 'ready' };
+// Without a stage, the work waits to start. `change`: a finished syllabus is being updated.
+// `limited`: at the daily limit, before the reset. `unchanged`: there's a syllabus, but the latest work on it failed.
+export type SyllabusStatus =
+  | { state: 'building'; stage: JobStage | null; pace: Pace; change: boolean }
+  | { state: 'failed'; problem: JobProblem; limited: boolean; canUseQuick: boolean }
+  | { state: 'ready' | 'unchanged' };
 
 // For the cards on the home page.
 export const getSyllabusStatuses = async (drafts: Draft[]) => {
@@ -44,17 +47,15 @@ export const getSyllabusStatuses = async (drafts: Draft[]) => {
   if (ids.length === 0) return statuses;
   // One query, because between two the worker could finish: no job anymore, no syllabus yet, and the page would stop updating.
   const rows = await getDatabase()
-    .select({ id: courses.id, ready: syllabuses.courseId, kind: generationJobs.kind, status: generationJobs.status, stage: generationJobs.stage, tries: generationJobs.tries })
+    .select({ id: courses.id, ready: syllabuses.courseId, job: generationJobs })
     .from(courses)
     .leftJoin(generationJobs, eq(generationJobs.courseId, courses.id))
     .leftJoin(syllabuses, eq(syllabuses.courseId, courses.id))
     .where(inArray(courses.id, ids));
-  for (const { id, ready, kind, status, stage, tries } of rows) {
-    const busy = status === 'queued' || status === 'running';
-    // Like the syllabus screen: a change that's still being made doesn't hide the syllabus, but building a new one does.
-    if (busy && (kind === 'syllabus' || !ready)) statuses.set(id, { state: 'building', stage: status === 'queued' && (tries ?? 0) <= 0 ? null : stage ?? 'checking', slow: (tries ?? 0) > (status === 'running' ? 1 : 0) });
-    else if (ready) statuses.set(id, { state: 'ready' });
-    else if (status === 'failed') statuses.set(id, { state: 'failed' });
+  for (const { id, ready, job } of rows) {
+    if (job && job.status !== 'failed') statuses.set(id, { state: 'building', stage: job.stage ?? (job.status === 'running' ? 'checking' : null), pace: getPace(job), change: job.kind === 'change' && ready !== null });
+    else if (ready) statuses.set(id, { state: job ? 'unchanged' : 'ready' });
+    else if (job) statuses.set(id, { state: 'failed', problem: job.problem ?? 'unavailable', limited: isLimited(job), canUseQuick: canUseQuick(job) });
   }
   return statuses;
 };

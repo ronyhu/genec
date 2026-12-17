@@ -85,16 +85,27 @@ test('the daily limit fails at once, for both models', async () => {
     const sent = answer({ write: [dailyLimit] });
     await run({ quick });
     expect(sent).toHaveLength(2);
-    expect(jobs.failJob).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'daily_limit');
+    expect(jobs.failJob).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'daily_limit', 'writing');
     expect(jobs.tryLater).not.toHaveBeenCalled();
   }
+});
+
+// An earlier try saved the stage `writing`. The simpler model would hit the same limit, so it must not be offered.
+test('a later try that fails at the safety check says so', async () => {
+  answer({ check: [dailyLimit] });
+  await run({ tries: 2, stage: 'writing' });
+  expect(jobs.failJob).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'daily_limit', 'checking');
+
+  answer({ check: [busy, busy, busy] });
+  await run({ tries: 2, stage: 'writing' });
+  expect(jobs.tryLater).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'checking');
 });
 
 test('a refused request is not repeated', async () => {
   const sent = answer({ write: [() => new Response('API key not valid', { status: 400 })] });
   await run({ quick: true });
   expect(sent).toHaveLength(2);
-  expect(jobs.failJob).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'unavailable');
+  expect(jobs.failJob).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'unavailable', 'writing');
 });
 
 test('too many requests in one minute waits, like a busy Gemini', async () => {
