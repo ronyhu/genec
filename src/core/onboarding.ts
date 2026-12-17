@@ -95,3 +95,12 @@ export const questionKeys = (draft: Draft): QuestionKey[] =>
 export const nextQuestion = (draft: Draft) => questionKeys(draft).find((key) => !draft.answers[key]) ?? null;
 
 export const countAnswered = (draft: Draft) => questionKeys(draft).filter((key) => draft.answers[key]).length;
+
+// Everything the learner wrote in their own words. It's always judged together.
+export const typedTexts = (draft: Draft) => ({
+  goal: draft.answers.goal?.text,
+  details: (Object.keys(draft.answers) as QuestionKey[])
+    .filter((key) => key !== 'goal' && questionRules(key, draft)?.text !== 'date')
+    .map((key) => draft.answers[key]!.text)
+    .filter(Boolean),
+});

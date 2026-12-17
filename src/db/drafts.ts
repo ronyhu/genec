@@ -1,21 +1,12 @@
 // Courses that are still being set up.
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { cache } from 'react';
-import { CORE_QUESTIONS, TAILORED_QUESTIONS, isCore, isTailored, type Answer, type Draft, type QuestionKey, type TailoredKey, type TailoredQuestion } from '@/core/onboarding';
+import { CORE_QUESTIONS, TAILORED_QUESTIONS, isTailored, type Answer, type Draft, type QuestionKey, type TailoredKey, type TailoredQuestion } from '@/core/onboarding';
 import { getDatabase } from './client';
 import { getCurrentUser } from './current-user';
 import { isId } from './is-id';
-import { courseAnswers, courses } from './schema';
-
-const toDraft = (course: { id: string; subject: string }, saved: (typeof courseAnswers.$inferSelect)[]): Draft => {
-  const draft: Draft = { id: course.id, subject: course.subject, answers: {}, tailored: {} };
-  for (const { courseId, question, tailored, selected, text } of saved) {
-    if (courseId !== course.id || !(isCore(question) || isTailored(question))) continue;
-    if (selected) draft.answers[question] = { selected, text };
-    if (tailored && isTailored(question)) draft.tailored[question] = tailored;
-  }
-  return draft;
-};
+import { courseAnswers, courses, generationJobs } from './schema';
+import { toDraft } from './to-draft';
 
 const loadDrafts = async (courseId?: string): Promise<Draft[]> => {
   const db = getDatabase();
@@ -78,6 +69,8 @@ export const saveAnswer = (checked: Draft, question: QuestionKey, answer: Answer
       .insert(courseAnswers)
       .values({ courseId: course.id, question, selected, text })
       .onConflictDoUpdate({ target: [courseAnswers.courseId, courseAnswers.question], set: { selected, text } });
+    // Work that started with the old answers is cancelled. The worker notices that its job is gone.
+    await tx.delete(generationJobs).where(eq(generationJobs.courseId, course.id));
     const saved: Draft = { ...now, answers: { ...now.answers, [question]: answer } };
     // The course itself also has a goal and a language, used wherever the course is shown.
     if (question === 'language') await tx.update(courses).set({ language: selected[0] }).where(eq(courses.id, course.id));

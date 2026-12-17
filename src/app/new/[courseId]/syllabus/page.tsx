@@ -1,0 +1,92 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { getFormatter, getTranslations } from 'next-intl/server';
+import { notFound, redirect } from 'next/navigation';
+import { PageHeader } from '@/components/page-header';
+import { Panel } from '@/components/panel';
+import { BuildingSteps } from '@/components/syllabus/building-steps';
+import { JobProblem } from '@/components/syllabus/job-problem';
+import { KeepRefreshing } from '@/components/syllabus/keep-refreshing';
+import { SyllabusEditor } from '@/components/syllabus/syllabus-editor';
+import { nextReset } from '@/core/syllabus';
+import { getDraft } from '@/db/drafts';
+import { getSyllabus, type SyllabusJob } from '@/db/syllabuses';
+import { addLesson, approve, changeItem, dismissProblem, requestChange, retryJob, undo } from './actions';
+
+export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getTranslations('onboarding'))('names.syllabus') });
+
+const LATE = 15_000;
+const timing = (job: SyllabusJob | null) => {
+  const now = new Date();
+  const reset = nextReset(job?.problem === 'daily_limit' ? job.updatedAt : now);
+  return { reset, waiting: job?.problem === 'daily_limit' && now < reset, note: job?.status !== 'queued' ? null : job.tries > 0 ? 'again' as const : now.getTime() - job.updatedAt.getTime() > LATE ? 'late' as const : null };
+};
+
+// One address for everything that can happen to a syllabus: being built, failed, or ready to shape.
+const SyllabusPage = async ({ params }: PageProps<'/new/[courseId]/syllabus'>) => {
+  const draft = await getDraft((await params).courseId);
+  if (!draft) notFound();
+  const { syllabus, job, change, canUndo } = await getSyllabus(draft);
+  if (!syllabus && !job) redirect(`/new/${draft.id}`);
+
+  const t = await getTranslations('syllabus');
+  const { reset, waiting, note } = timing(job);
+  const resetTime = (await getFormatter()).dateTime(reset, { hour: '2-digit', minute: '2-digit' });
+  const busy = job !== null && job.status !== 'failed';
+  const link = 'flex min-h-11 items-center rounded-[10px] border border-line-strong bg-panel px-5 text-[15px] font-semibold';
+
+  if (busy && (job.kind === 'syllabus' || !syllabus)) {
+    return (
+      <Panel>
+        <KeepRefreshing every={2000} />
+        <PageHeader compact title={t('building.title')} description={t('building.text')} />
+        <BuildingSteps stage={job.stage} note={note} />
+      </Panel>
+    );
+  }
+  const problem = job?.status === 'failed' && (
+    <JobProblem text={t(`problems.${job.problem ?? 'unavailable'}`, { time: resetTime })} waiting={waiting} retry={retryJob.bind(null, draft.id)}>
+      {syllabus
+        ? <form action={dismissProblem.bind(null, draft.id)}><button className={link}>{t('dismiss')}</button></form>
+        : <Link href={`/new/${draft.id}`} className={link}>{t('failed.toAnswers')}</Link>}
+    </JobProblem>
+  );
+  if (!syllabus) {
+    return (
+      <Panel>
+        {waiting && <KeepRefreshing every={60_000} />}
+        <PageHeader compact title={t('failed.title')} description={draft.subject} />
+        <div className="px-4 py-8 sm:px-6 lg:px-8">{problem}</div>
+      </Panel>
+    );
+  }
+  return (
+    <Panel lang={draft.answers.language?.selected[0]}>
+      {busy && <KeepRefreshing every={2000} />}
+      <PageHeader compact label={<bdi>{t('label')}</bdi>} title={syllabus.title} description={<bdi>{t('intro')}</bdi>} />
+      <SyllabusEditor
+        syllabus={syllabus}
+        change={change}
+        canUndo={canUndo}
+        busy={busy}
+        resetTime={resetTime}
+        notice={busy ? (
+          <p role="status" className="max-w-200 rounded-xl border border-dashed border-line-strong bg-panel p-4 text-base"><bdi>{t(note ? `building.${note}` : 'change.working')}</bdi></p>
+        ) : problem && (
+          <section className="flex max-w-200 flex-col gap-2 rounded-xl border border-accent-ink bg-panel p-4">
+            <h2 className="font-heading text-lg font-semibold"><bdi>{t(job?.kind === 'syllabus' ? 'failed.title' : 'change.failed')}</bdi></h2>
+            {job?.request && <p className="text-[15px] text-muted"><bdi>{job.request}</bdi></p>}
+            {problem}
+          </section>
+        )}
+        edit={changeItem.bind(null, draft.id)}
+        add={addLesson.bind(null, draft.id)}
+        undo={undo.bind(null, draft.id)}
+        request={requestChange.bind(null, draft.id)}
+        approve={approve.bind(null, draft.id)}
+      />
+    </Panel>
+  );
+};
+
+export default SyllabusPage;

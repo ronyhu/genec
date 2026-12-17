@@ -15,6 +15,13 @@
       "when": 1797419089581,
       "tag": "0001_add_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797503283568,
+      "tag": "0002_add_syllabuses",
+      "breakpoints": true
     }
   ]
 }

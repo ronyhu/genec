@@ -3,15 +3,16 @@
 // A Client Component, because it follows the current question.
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 import { nextQuestion, questionKeys, type Draft } from '@/core/onboarding';
 import { CheckIcon } from '../icons';
 import { DiscardDraft } from './discard-draft';
 
-export const OnboardingSteps = ({ draft, discard }: { draft: Draft; discard: () => Promise<void> }) => {
+export const OnboardingSteps = ({ draft, hasSyllabus, discard }: { draft: Draft; hasSyllabus: boolean; discard: () => Promise<void> }) => {
   const t = useTranslations('onboarding');
   const { question: current } = useParams<{ question?: string }>();
   const next = nextQuestion(draft);
+  const atSyllabus = usePathname().endsWith('/syllabus');
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3 lg:min-h-0 lg:flex-col lg:items-stretch lg:overflow-y-auto">
       <p className="flex min-w-0 flex-1 flex-col px-3 lg:flex-none">
@@ -29,6 +30,9 @@ export const OnboardingSteps = ({ draft, discard }: { draft: Draft; discard: () 
               </li>
             );
           })}
+          <li className="relative before:absolute before:start-[22.25px] before:-top-2.5 before:h-5 before:w-[1.5px] before:bg-route-main">
+            <Step state={atSyllabus ? 'current' : 'ahead'} label={t('names.syllabus')} href={hasSyllabus ? `/new/${draft.id}/syllabus` : undefined} />
+          </li>
         </ol>
       </nav>
       <DiscardDraft discard={discard} />

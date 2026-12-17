@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { checkSubject, checkText, type SubjectCheck, type TextProblem } from '@/ai/onboarding';
 import { checkSafety, type SafetyResult } from '@/ai/safety';
-import { MAX_SUBJECT, isCore, isTailored, nextQuestion, questionRules, readAnswer, type Answer, type Draft, type QuestionKey } from '@/core/onboarding';
+import { MAX_SUBJECT, isCore, isTailored, nextQuestion, questionRules, readAnswer, typedTexts, type Answer, type Draft, type QuestionKey } from '@/core/onboarding';
 import { cleanText, isolate } from '@/core/text';
 import { createDraft, deleteDraft, getLatestDraft, saveAnswer, saveTailored } from '@/db/drafts';
 import { prepareQuestions } from './prepare-questions';
@@ -64,12 +64,7 @@ export const answerQuestion = async (courseId: string, key: string, input: unkno
 // it may have been the reason the others were fine.
 const checkAnswer = async (draft: Draft, key: QuestionKey, answer: Answer): Promise<Problem | null> => {
   if (questionRules(key, draft)?.text !== 'free' || answer.text === (draft.answers[key]?.text ?? '')) return null;
-  const answers = { ...draft.answers, [key]: answer };
-  const goal = answers.goal?.text;
-  const details = (Object.keys(answers) as QuestionKey[])
-    .filter((name) => name !== 'goal' && questionRules(name, draft)?.text !== 'date')
-    .map((name) => answers[name]!.text)
-    .filter(Boolean);
+  const { goal, details } = typedTexts({ ...draft, answers: { ...draft.answers, [key]: answer } });
   const t = await getTranslations('onboarding.questions');
   const question = isCore(key) ? t(`${key}.title`) : draft.tailored[key]!.question;
   const [safety, problem] = await Promise.all([

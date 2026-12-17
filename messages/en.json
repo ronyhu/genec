@@ -19,10 +19,11 @@
     "starting": "One moment…",
     "narrow": {"too_broad": {"title": "What would you like to learn in \"{subject}\"?", "text": "This is a wide area with very different subjects. Choose a direction, or write a more focused subject.", "alone": "This is a wide area with very different subjects. Try a more focused one."}, "not_a_subject": {"title": "\"{subject}\" isn't a subject for a full course", "text": "A Genec course is built around a field or skill you can study in depth. Might one of these suit you?", "alone": "A Genec course is built around a field or skill you can study in depth, such as cooking, interior design or Python."}},
     "problems": {"not_allowed": "Genec doesn't make courses about this. It teaches subjects that build knowledge and skills and do good. Try a different subject.", "daily_limit": "We've reached Gemini's daily limit, so new subjects can't be checked right now. The limit resets every day around 10:00 Israel time.", "unavailable": "We couldn't check the subject, so the course wasn't created yet. Try again in a moment.", "off_topic": "This doesn't look like something to learn. Try a subject, such as \"photography\".", "unclear": "We couldn't understand the subject. Try other words.", "invalid": "Write a subject of up to 100 characters.", "failed": "Something went wrong. Try again."},
-    "draft": {"label": "Course in progress", "progress": "{answered} of {total} questions answered", "done": "All questions answered", "continue": "Continue"},
+    "draft": {"syllabus": {"building": "Building the syllabus", "failed": "The syllabus wasn't built", "ready": "The syllabus is waiting for you"}, "label": "Course in progress", "progress": "{answered} of {total} questions answered", "done": "All questions answered", "continue": "Continue"},
     "ideas": { "python": "Python", "architecture": "Introduction to architecture", "stocks": "The stock market", "photography": "Photography" }
   },
   "course": {
+    "notWritten": "The lessons aren't written yet. That comes in the next step.",
     "continue": "Continue: <title>_</title>",
     "progress": "{completed} of {total, plural, one {# lesson} other {# lessons}} completed",
     "caughtUp": "You've finished everything written so far",
@@ -59,7 +60,7 @@
     "next": "Continue",
     "skip": "Not sure yet? Skip",
     "saving": "One moment…",
-    "names": {"subject": "Subject", "goal": "Goal", "level": "Level", "time": "Time", "style": "Learning style", "language": "Course language", "knowledge": "What you know", "focus": "Focus", "country": "Country"},
+    "names": {"subject": "Subject", "goal": "Goal", "level": "Level", "time": "Time", "style": "Learning style", "language": "Course language", "knowledge": "What you know", "focus": "Focus", "country": "Country", "syllabus": "Syllabus"},
     "questions": {"goal": {"title": "What would you like to be able to do by the end?", "hint": "A few words are enough. You can also learn without a goal, just out of curiosity."}, "level": {"title": "What level would you like to reach?", "hint": "This sets the length of the course and the depth of the explanations."}, "time": {"title": "How much time do you have each week?", "hint": "We'll fit the lesson length and pace to it."}, "style": {"title": "How do you like to learn?", "hint": "You can choose more than one."}, "language": {"title": "What language should the course be in?", "hint": "For lessons and exercises. Some sources and videos may be in English."}},
     "goalLabel": "Your goal (optional)",
     "examples": {"title": "You can start from an example:", "work": "Use it at work", "make": "Make something of my own", "understand": "Understand the subject better"},
@@ -81,7 +82,7 @@
     "problems": {"not_allowed": {"title": "Genec can't help with this", "text": "We only make courses that build knowledge and skills and do good. Try a different answer."}, "daily_limit": {"title": "We've reached Gemini's daily limit", "text": "Answers in your own words can't be checked right now, so this one wasn't saved. The limit resets every day around 10:00 Israel time."}, "unavailable": {"title": "We couldn't check your answer", "text": "It hasn't been saved yet. Try again in a moment."}, "off_topic": {"title": "This answer doesn't seem related to a course on {subject}", "text": "To build a course that fits you, the answer needs to be about the question and the subject."}, "repeat": {"title": "That's the subject of the course. What would you like to do with it?", "text": "You can write what you want to achieve, where you'll use it or what makes you curious."}, "unclear": {"title": "We couldn't understand this answer", "text": "Try other words, or add a little more detail."}, "invalid": {"title": "Your answer wasn't saved", "text": "Check your choice and try again."}, "failed": {"title": "We couldn't save your answer", "text": "Try again in a moment."}},
     "preparing": {"title": "Preparing questions about your subject", "text": "This usually takes a few seconds.", "wait": "The questions will appear here in a moment.", "slow": "This is taking longer than usual. You can keep waiting, or continue with general questions.", "failed": "We couldn't prepare the questions right now. Your answers are saved. You can try again, or continue with general questions.", "retry": "Try again", "general": "Continue with general questions"},
     "general": {"knowledge": "What do you already know about {subject}?", "knowledgeHint": "This way we won't repeat things you already know.", "focus": "What interests you most about {subject}?", "focusHint": "The course will focus on what you write."},
-    "summary": {"title": "Did we get this right?", "text": "We'll suggest a syllabus based on these answers. You can change any of them.", "edit": "Edit", "empty": "Not specified", "subjectFixed": "Can't be changed", "notReady": "Your answers are saved. Building the syllabus comes in the next step."},
+    "summary": {"title": "Did we get this right?", "text": "We'll suggest a syllabus based on these answers. You can change any of them.", "edit": "Edit", "empty": "Not specified", "subjectFixed": "Can't be changed", "open": "Open the syllabus", "build": "Build my syllabus", "rebuild": "Build a new one", "rebuildHint": "A new syllabus uses the answers above and replaces the current one. You can undo that."},
     "discard": {"button": "Delete course", "title": "Delete this new course?", "text": "Your answers will be deleted and can't be restored.", "confirm": "Delete", "cancel": "Keep it"}
   },
   "notFound": {
@@ -94,5 +95,32 @@
     "theme": "Appearance",
     "light": "Light",
     "dark": "Dark"
+  },
+  "syllabus": {
+    "label": "Your syllabus",
+    "building": {"title": "Building your syllabus", "text": "This usually takes a few minutes. You can go back to the home page, and the syllabus will wait for you there.", "checking": "Going over your answers", "writing": "Planning the modules and lessons", "reviewing": "Checking the syllabus", "again": "Gemini is busy right now. We'll try again by ourselves in a moment.", "late": "It hasn't started yet. It will start by itself as soon as the background worker is running."},
+    "failed": {"title": "We couldn't build the syllabus", "toAnswers": "Back to the answers"},
+    "problems": {"not_allowed": "Genec only builds courses that develop knowledge and skills and do good, and this doesn't fit. Check your answers and what you asked for.", "unavailable": "Gemini didn't answer. Everything you did is saved. You can try again.", "daily_limit": "We've reached Gemini's daily limit. Everything you did is saved, and you can continue from {time}.", "off_topic": "This doesn't seem related to the course.", "unclear": "We couldn't understand this. Try other words.", "repeat": "That's already the subject of the course. Try something more specific.", "stale": "The syllabus changed in the meantime. Check it and try again.", "failed": "Something went wrong. Try again."},
+    "retry": "Try again",
+    "dismiss": "Never mind",
+    "intro": "Make it yours: add, remove, reorder, or mark what you already know. No lesson is written until you approve.",
+    "why": "Why it's here:",
+    "known": "I already know this",
+    "deeper": "Go deeper",
+    "knownNote": "Left out of the course",
+    "up": "Move up: {title}",
+    "down": "Move down: {title}",
+    "remove": "Remove: {title}",
+    "moved": "Moved: {title}",
+    "add": "Add a lesson",
+    "addLabel": "New lesson in {title}",
+    "adding": "Checking…",
+    "changed": "Changed",
+    "change": {"title": "Want to change something bigger?", "hint": "Describe it in your own words, such as \"more practice and less theory\".", "label": "What to change", "button": "Update the syllabus", "sending": "Checking…", "working": "Updating the syllabus. This usually takes a few minutes.", "failed": "The syllabus wasn't updated"},
+    "undo": "Undo last change",
+    "count": "{count, plural, one {# lesson} other {# lessons}} and a final project",
+    "approve": "Approve and create the course",
+    "approving": "Creating the course…",
+    "empty": "Keep at least one lesson to create the course."
   }
 }

@@ -7,11 +7,13 @@ import { Panel } from '@/components/panel';
 import { StartCourse } from '@/components/start-course';
 import { getCourses } from '@/db/courses';
 import { getDrafts } from '@/db/drafts';
+import { getSyllabusStatuses } from '@/db/syllabuses';
 import { startCourse } from '../new/actions';
 
 const HomePage = async () => {
   const t = await getTranslations('home');
   const [courses, drafts] = await Promise.all([getCourses(), getDrafts()]);
+  const statuses = await getSyllabusStatuses(drafts);
 
   if (courses.length + drafts.length === 0) {
     return (
@@ -30,7 +32,7 @@ const HomePage = async () => {
       <PageHeader compact title={t('coursesTitle')} description={t('coursesDescription')} />
       <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {drafts.map((draft) => <DraftCard key={draft.id} draft={draft} />)}
+          {drafts.map((draft) => <DraftCard key={draft.id} draft={draft} syllabus={statuses.get(draft.id)} />)}
           {courses.map((course) => <CourseCard key={course.id} course={course} />)}
         </div>
       </div>

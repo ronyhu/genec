@@ -4,4 +4,6 @@ export const MODELS = {
   checkSafety: 'gemini-3.5-flash-lite',
   checkText: 'gemini-3.5-flash-lite',
   writeQuestions: 'gemini-3.5-flash-lite',
+  writeSyllabus: 'gemini-4-hydrogen', // only 20 free requests a day
+  checkWriting: 'gemini-3.5-flash-lite',
 } as const;

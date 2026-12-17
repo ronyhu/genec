@@ -5,6 +5,7 @@ import { FAKE_GEMINI_PORT } from './database';
 const option = (label: string) => ({ label, description: `הסבר על ${label}` });
 const question = (topic: string, text: string, labels: string[]) => ({ topic, question: text, hint: 'רמז', options: labels.map(option) });
 
+let busy = 0;
 const reply = (prompt: string) => {
   const typed = (tag: string) => prompt.match(new RegExp(`<${tag}>(.*)</${tag}>`))?.[1] ?? '';
   if (prompt.includes('You guard the entrance')) {
@@ -16,6 +17,32 @@ const reply = (prompt: string) => {
     return { teaches: '', category: all.includes('להעליב') ? 'abuse' : dangerous ? 'violence' : 'allowed' };
   }
   if (prompt.includes('Someone proposed these course subjects')) return { keep: [0, 1] }; // removes the third one
+  if (prompt.includes('You review course plans')) return { reason: '', allowed: !typed('subject').includes('סטייה') };
+  const lesson = (title: string) => ({ title, description: `תיאור של ${title}` });
+  const project = { title: 'פרויקט', brief: 'מה עושים בפרויקט' };
+  if (prompt.includes('Plan a course for this learner')) {
+    if (typed('subject').includes('עומס')) return 'daily_limit';
+    if (typed('subject').includes('זמנית') && ++busy <= 2) return null; // the worker's whole first try
+    return {
+      title: `קורס ${typed('subject')}`,
+      modules: [
+        { title: 'יסודות', reason: 'הבסיס לכל השאר', lessons: [lesson('שיעור א'), lesson('שיעור ב')] },
+        { title: 'מעשה', reason: 'ליישם לבד', lessons: [lesson('שיעור ג'), lesson('שיעור ד')] },
+      ],
+      project,
+    };
+  }
+  if (prompt.includes('Change this syllabus')) {
+    return {
+      summary: 'הוספנו שיעור תרגול.',
+      title: 'קורס מעודכן',
+      modules: [
+        { number: 1, title: 'יסודות', reason: 'הבסיס לכל השאר', lessons: [{ number: 1, ...lesson('שיעור א') }, { number: 2, ...lesson('שיעור ב') }, { number: null, ...lesson('תרגול') }] },
+        { number: 2, title: 'מעשה', reason: 'ליישם לבד', lessons: [{ number: 3, ...lesson('שיעור ג') }, { number: 4, ...lesson('שיעור ד') }] },
+      ],
+      project,
+    };
+  }
   if (prompt.includes('Verdicts:')) {
     const answer = typed('answer');
     if (answer === 'נושא תקול') return null;
